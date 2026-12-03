@@ -71,7 +71,7 @@
 
     <!-- Operational Parameters Bar -->
     <section class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-xs flex flex-wrap items-center justify-between gap-3">
-      <div class="flex flex-wrap items-center gap-3 sm:gap-5 text-xs">
+      <div class="flex flex-wrap items-center gap-3 sm:gap-4 text-xs">
         <div class="flex items-center gap-2">
           <span class="p-1.5 rounded-lg bg-indigo-50 text-indigo-600"><i data-lucide="package" class="w-4 h-4"></i></span>
           <div>
@@ -79,6 +79,18 @@
             <div class="flex items-center gap-1 font-bold text-slate-800">
               <input type="number" id="param-max-ctn" value="350" min="50" max="1000" onchange="runAutoRouting()" class="w-14 border border-slate-300 rounded px-1.5 py-0.5 text-xs font-bold tabular-nums focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
               <span>CTN</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="h-7 w-px bg-slate-200 hidden sm:block"></div>
+
+        <div class="flex items-center gap-2">
+          <span class="p-1.5 rounded-lg bg-emerald-50 text-emerald-600"><i data-lucide="clock" class="w-4 h-4"></i></span>
+          <div>
+            <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Jam Mobil 1 Loading</label>
+            <div class="flex items-center gap-1 font-bold text-slate-800">
+              <input type="time" id="param-first-loading" value="05:00" onchange="runAutoRouting()" class="border border-slate-300 rounded px-1.5 py-0.5 text-xs font-bold tabular-nums focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
             </div>
           </div>
         </div>
@@ -111,14 +123,14 @@
           </div>
         </div>
 
-        <div class="h-7 w-px bg-slate-200 hidden lg:block"></div>
+        <div class="h-7 w-px bg-slate-200 hidden xl:block"></div>
 
-        <div class="hidden lg:flex items-center gap-3 text-[11px] text-slate-600">
+        <div class="hidden xl:flex items-center gap-2 text-[11px] text-slate-600">
           <span class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-blue-50 text-blue-700 font-semibold border border-blue-200">
-            Shift 1: 3 Ritase (Mulai 05:00)
+            Shift 1: 3 Ritase
           </span>
           <span class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-purple-50 text-purple-700 font-semibold border border-purple-200">
-            Shift 2: 2 Ritase (Waktu Optimal)
+            Shift 2: 2 Ritase
           </span>
         </div>
       </div>
@@ -198,15 +210,15 @@
             <span class="p-1.5 rounded-lg bg-indigo-50 text-indigo-600"><i data-lucide="layout-grid" class="w-4 h-4"></i></span>
             <div>
               <h2 class="text-sm font-bold text-slate-900">Antrean Kapasitas Loading Dock DC (Maksimal 3 Mobil Berbarengan)</h2>
-              <p class="text-xs text-slate-500">Setiap mobil membutuhkan waktu 60 menit di dock sebelum ETD berangkat.</p>
+              <p class="text-xs text-slate-500">Setiap mobil membutuhkan waktu loading di dock sebelum ETD berangkat.</p>
             </div>
           </div>
           <div class="flex items-center gap-2 text-xs">
             <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 font-semibold">
-              <span class="w-2 h-2 rounded-full bg-blue-600"></span> Shift 1 (05:00–15:00)
+              <span class="w-2 h-2 rounded-full bg-blue-600"></span> Shift 1 (Maks 3 Ritase)
             </span>
             <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-purple-50 text-purple-700 font-semibold">
-              <span class="w-2 h-2 rounded-full bg-purple-600"></span> Shift 2 (15:00–24:00)
+              <span class="w-2 h-2 rounded-full bg-purple-600"></span> Shift 2 (Maks 2 Ritase)
             </span>
           </div>
         </div>
@@ -225,8 +237,8 @@
 
           <select id="filter-shift" onchange="renderRoutingView()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-medium bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
             <option value="ALL">Semua Shift</option>
-            <option value="1">Shift 1 (05:00 - 15:00)</option>
-            <option value="2">Shift 2 (15:00 - 24:00)</option>
+            <option value="1">Shift 1 (Maks 3 Ritase)</option>
+            <option value="2">Shift 2 (Maks 2 Ritase)</option>
           </select>
 
           <select id="filter-dock" onchange="renderRoutingView()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-medium bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
@@ -397,7 +409,7 @@
                   <th class="py-2.5 px-3 font-semibold w-10">No</th>
                   <th class="py-2.5 px-3 font-semibold">Nama Driver (Klik untuk Edit)</th>
                   <th class="py-2.5 px-3 font-semibold">Shift</th>
-                  <th class="py-2.5 px-3 font-semibold">Jam Kerja</th>
+                  <th class="py-2.5 px-3 font-semibold">Kuota Ritase</th>
                   <th class="py-2.5 px-3 font-semibold text-center">Max Trip</th>
                   <th class="py-2.5 px-3 font-semibold text-center">Status Absen</th>
                   <th class="py-2.5 px-3 font-semibold text-center">Hapus</th>
@@ -440,8 +452,8 @@
     <!-- ===================================================================== -->
     <section id="tab-panel-unassigned" class="tab-panel hidden space-y-4">
       <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
-        <h2 class="text-sm font-bold text-slate-900">Daftar Muatan Belum Terjadwal (Overflow Kapasitas Shift / Armada)</h2>
-        <p class="text-xs text-slate-500 mt-0.5">Muatan di bawah ini melebihi batas jam kerja Shift 1 (05:00–15:00) &amp; Shift 2 (15:00–24:00) atau tidak memiliki mobil yang diizinkan (angka 1) di Master Toko.</p>
+        <h2 class="text-sm font-bold text-slate-900">Daftar Muatan Belum Terjadwal (Overflow Kapasitas Ritase / Armada)</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Muatan di bawah ini melebihi kuota ritase Shift 1 (3 ritase) &amp; Shift 2 (2 ritase) sebelum pukul 24:00 atau tidak memiliki mobil yang diizinkan (angka 1) di Master Toko.</p>
       </div>
 
       <div class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
@@ -695,6 +707,23 @@
       return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
     }
 
+    function timeStrToMinutes(timeStr, fallbackMins = 300) {
+      if (!timeStr || typeof timeStr !== 'string') return fallbackMins;
+      const parts = timeStr.trim().split(':');
+      if (parts.length < 2) return fallbackMins;
+      const h = Number(parts[0]);
+      const m = Number(parts[1]);
+      if (!Number.isFinite(h) || !Number.isFinite(m) || h < 0 || h > 23 || m < 0 || m > 59) {
+        return fallbackMins;
+      }
+      return (h * 60) + m;
+    }
+
+    function getFirstLoadingMinutes() {
+      const val = document.getElementById('param-first-loading')?.value || '05:00';
+      return timeStrToMinutes(val, 300);
+    }
+
     function getStoreMaster(storeName) {
       const target = String(storeName || '').trim().toLowerCase();
       return masterToko.find(t => String(t.nama || '').trim().toLowerCase() === target) || null;
@@ -711,6 +740,7 @@
         tripStatuses,
         params: {
           maxCtn: Number(document.getElementById('param-max-ctn')?.value) || 350,
+          firstLoading: document.getElementById('param-first-loading')?.value || '05:00',
           loading: Number(document.getElementById('param-loading')?.value) || 60,
           docks: Number(document.getElementById('param-docks')?.value) || 3,
           unloading: Number(document.getElementById('param-unloading')?.value) || 60,
@@ -756,6 +786,9 @@
           if (parsed.params.maxCtn && document.getElementById('param-max-ctn')) {
             document.getElementById('param-max-ctn').value = parsed.params.maxCtn;
           }
+          if (parsed.params.firstLoading && document.getElementById('param-first-loading')) {
+            document.getElementById('param-first-loading').value = parsed.params.firstLoading;
+          }
           if (parsed.params.loading && document.getElementById('param-loading')) {
             document.getElementById('param-loading').value = parsed.params.loading;
           }
@@ -792,11 +825,12 @@
             orders = parsed.orders;
             tripStatuses = parsed.tripStatuses || {};
             if (parsed.params) {
-              if (parsed.params.maxCtn) document.getElementById('param-max-ctn').value = parsed.params.maxCtn;
-              if (parsed.params.loading) document.getElementById('param-loading').value = parsed.params.loading;
-              if (parsed.params.docks) document.getElementById('param-docks').value = parsed.params.docks;
-              if (parsed.params.unloading) document.getElementById('param-unloading').value = parsed.params.unloading;
-              if (parsed.params.dispatchDate) document.getElementById('dispatch-date').value = parsed.params.dispatchDate;
+              if (parsed.params.maxCtn && document.getElementById('param-max-ctn')) document.getElementById('param-max-ctn').value = parsed.params.maxCtn;
+              if (parsed.params.firstLoading && document.getElementById('param-first-loading')) document.getElementById('param-first-loading').value = parsed.params.firstLoading;
+              if (parsed.params.loading && document.getElementById('param-loading')) document.getElementById('param-loading').value = parsed.params.loading;
+              if (parsed.params.docks && document.getElementById('param-docks')) document.getElementById('param-docks').value = parsed.params.docks;
+              if (parsed.params.unloading && document.getElementById('param-unloading')) document.getElementById('param-unloading').value = parsed.params.unloading;
+              if (parsed.params.dispatchDate && document.getElementById('dispatch-date')) document.getElementById('dispatch-date').value = parsed.params.dispatchDate;
             }
             return;
           }
@@ -819,11 +853,12 @@
       masterDriver = JSON.parse(JSON.stringify(INITIAL_MASTER_DRIVER));
       orders = JSON.parse(JSON.stringify(INITIAL_ORDERS));
       tripStatuses = {};
-      document.getElementById('param-max-ctn').value = 350;
-      document.getElementById('param-loading').value = 60;
-      document.getElementById('param-docks').value = 3;
-      document.getElementById('param-unloading').value = 60;
-      document.getElementById('dispatch-date').value = '2026-12-04';
+      if (document.getElementById('param-max-ctn')) document.getElementById('param-max-ctn').value = 350;
+      if (document.getElementById('param-first-loading')) document.getElementById('param-first-loading').value = '05:00';
+      if (document.getElementById('param-loading')) document.getElementById('param-loading').value = 60;
+      if (document.getElementById('param-docks')) document.getElementById('param-docks').value = 3;
+      if (document.getElementById('param-unloading')) document.getElementById('param-unloading').value = 60;
+      if (document.getElementById('dispatch-date')) document.getElementById('dispatch-date').value = '2026-12-04';
       saveStateToStorage();
       runAutoRouting(true);
       showToast('Data dikembalikan ke template awal.');
@@ -835,6 +870,7 @@
     function runAutoRouting(showNotify = false) {
       try {
         const maxCtn = Math.max(1, Number(document.getElementById('param-max-ctn')?.value) || 350);
+        const firstLoadingMin = getFirstLoadingMinutes();
         const loadingMin = Math.max(0, Number(document.getElementById('param-loading')?.value) || 60);
         const numDocks = Math.max(1, Math.min(10, Number(document.getElementById('param-docks')?.value) || 3));
         const unloadingMin = Math.max(0, Number(document.getElementById('param-unloading')?.value) || 60);
@@ -983,8 +1019,7 @@
           return b.totalCtn - a.totalCtn;
         });
 
-        // 3. Siapkan slot Driver & Shift (Shift 1: 300-900, Shift 2: 900-1440)
-        <!-- 3. Siapkan slot Driver & Shift (Shift 1: maks 3 ritase, Shift 2: maks 2 ritase) -->
+        // 3. Siapkan slot Driver & Shift (Shift 1: maks 3 ritase, Shift 2: maks 2 ritase)
         const activeDrivers = masterDriver
           .filter(d => String(d.status || '').toUpperCase() === 'ON' && (Number(d.maxTrip) || 0) > 0)
           .map((d, idx) => {
@@ -993,8 +1028,7 @@
             const quotaLimit = Number.isFinite(Number(d.maxTrip)) && Number(d.maxTrip) > 0
               ? Number(d.maxTrip)
               : defaultQuota;
-            // Start awal 05:00 (300 mnt); driver tidak dibatasi jam kerja ketat, hanya kuota ritase & waktu paling optimal
-            const initialStart = 300;
+            const initialStart = firstLoadingMin;
             return {
               id: `drv-${idx}`,
               nama: d.nama,
@@ -1011,7 +1045,7 @@
         VEHICLES.forEach(v => {
           vehicleState[v] = {
             plate: v,
-            availableAt: 300,
+            availableAt: firstLoadingMin,
             totalCtn: 0,
             tripCount: 0,
             firstStart: null,
@@ -1020,7 +1054,7 @@
         });
 
         // Antrean Loading Dock (maksimal numDocks mobil berbarengan)
-        const dockFreeAt = Array.from({ length: numDocks }, () => 300);
+        const dockFreeAt = Array.from({ length: numDocks }, () => firstLoadingMin);
 
         const scheduledBundles = [];
         const overflowBundles = [];
@@ -1036,7 +1070,6 @@
               const vState = vehicleState[plate];
               if (!vState) continue;
 
-              // Tidak mengunci driver ke jam kerja kaku; pakai waktu paling cepat driver, mobil & dock siap
               const minReadyTime = Math.max(drv.initialStart, drv.availableAt, vState.availableAt);
 
               // Pilih dock yang paling cepat kosong
@@ -1109,13 +1142,14 @@
             scheduledBundles.push({
               ...b,
               stops: enrichedStops,
+              plate,
               driverName: driver.nama,
               shift: driver.shift,
               dockNo,
               startLoading,
               etd,
               etaReturnDc,
-              nextEtd: null // diisi setelah semua trip disusun
+              nextEtd: null
             });
           } else {
             overflowBundles.push({
@@ -1185,7 +1219,6 @@
           return a.dockNo - b.dockNo;
         });
 
-        // Reset & hitung ulang statistik armada berdasarkan finalScheduled
         const finalVehicleStats = {};
         VEHICLES.forEach(v => {
           finalVehicleStats[v] = { plate: v, tripCount: 0, totalCtn: 0, firstStart: null, lastEnd: null };
@@ -1486,7 +1519,6 @@
       }
       tripStatuses[tripNo][stepKey] = !tripStatuses[tripNo][stepKey];
 
-      // Otomatis menandai tahap sebelumnya jika melompat ke tahap lanjut
       if (stepKey === 'jalan' && tripStatuses[tripNo].jalan) {
         tripStatuses[tripNo].loading = true;
       }
@@ -1547,12 +1579,13 @@
       return generatedTrips.filter(t => {
         if (shiftVal !== 'ALL' && String(t.shift) !== shiftVal) return false;
         if (dockVal !== 'ALL' && String(t.dockNo) !== dockVal) return false;
-        if (vehVal !== 'ALL' && t.plate !== vehVal) return false;
+        if (vehVal !== 'ALL' && String(t.plate || '') !== vehVal) return false;
         if (q) {
-          const matchPlate = t.plate.toLowerCase().includes(q);
-          const matchDriver = t.driverName.toLowerCase().includes(q);
-          const matchStore = t.stops.some(s => s.store.toLowerCase().includes(q));
-          if (!matchPlate && !matchDriver && !matchStore) return false;
+          const matchPlate = String(t.plate || '').toLowerCase().includes(q);
+          const matchDriver = String(t.driverName || '').toLowerCase().includes(q);
+          const matchTrip = `trip #${t.tripNo}`.includes(q) || String(t.tripNo) === q;
+          const matchStore = Array.isArray(t.stops) && t.stops.some(s => String(s.store || '').toLowerCase().includes(q));
+          if (!matchPlate && !matchDriver && !matchTrip && !matchStore) return false;
         }
         return true;
       });
