@@ -1,0 +1,2245 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Plan Routing Logistik — Delivery Control Tower</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 shadow-md">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center shadow-inner shrink-0">
+          <i data-lucide="route" class="w-5 h-5 text-white"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight">Delivery Control Tower</h1>
+            <span id="cloud-sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+              <span>Menghubungkan Cloud...</span>
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">Plan Routing Harian • Sinkronisasi Real-Time Multi-User • 3 Dock Loading DC</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center gap-1.5 bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs">
+          <i data-lucide="calendar" class="w-3.5 h-3.5 text-indigo-400"></i>
+          <input type="date" id="dispatch-date" value="2026-12-04" onchange="saveStateToStorage()" class="bg-transparent text-white font-medium focus:outline-none tabular-nums" />
+        </div>
+
+        <label class="cursor-pointer inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-1.5 rounded-lg text-xs font-semibold transition">
+          <i data-lucide="upload" class="w-3.5 h-3.5 text-sky-400"></i>
+          <span>Upload Excel</span>
+          <input type="file" id="excel-upload" accept=".xlsx,.xls" class="hidden" onchange="handleExcelUpload(event)" />
+        </label>
+
+        <button onclick="exportRoutingExcel()" class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm transition cursor-pointer">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>Export Excel (.xlsx)</span>
+        </button>
+
+        <button onclick="resetDefaultData()" class="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-rose-900/60 text-slate-300 hover:text-rose-200 border border-slate-700 px-2.5 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer" title="Reset ke data awal TEMPLATE ROUTING.xlsx">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span class="hidden md:inline">Reset</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5 flex-1 space-y-5">
+
+    <!-- Operational Parameters Bar -->
+    <section class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-xs flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-3 sm:gap-5 text-xs">
+        <div class="flex items-center gap-2">
+          <span class="p-1.5 rounded-lg bg-indigo-50 text-indigo-600"><i data-lucide="package" class="w-4 h-4"></i></span>
+          <div>
+            <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Kapasitas Mobil</label>
+            <div class="flex items-center gap-1 font-bold text-slate-800">
+              <input type="number" id="param-max-ctn" value="350" min="50" max="1000" onchange="runAutoRouting()" class="w-14 border border-slate-300 rounded px-1.5 py-0.5 text-xs font-bold tabular-nums focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+              <span>CTN</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="h-7 w-px bg-slate-200 hidden sm:block"></div>
+
+        <div class="flex items-center gap-2">
+          <span class="p-1.5 rounded-lg bg-amber-50 text-amber-600"><i data-lucide="warehouse" class="w-4 h-4"></i></span>
+          <div>
+            <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Loading DC &amp; Dock</label>
+            <div class="flex items-center gap-1 font-bold text-slate-800">
+              <input type="number" id="param-loading" value="60" min="15" max="180" onchange="runAutoRouting()" class="w-12 border border-slate-300 rounded px-1.5 py-0.5 text-xs font-bold tabular-nums focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+              <span>mnt /</span>
+              <input type="number" id="param-docks" value="3" min="1" max="10" onchange="runAutoRouting()" class="w-10 border border-slate-300 rounded px-1.5 py-0.5 text-xs font-bold tabular-nums focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+              <span>Dock</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="h-7 w-px bg-slate-200 hidden sm:block"></div>
+
+        <div class="flex items-center gap-2">
+          <span class="p-1.5 rounded-lg bg-sky-50 text-sky-600"><i data-lucide="timer" class="w-4 h-4"></i></span>
+          <div>
+            <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Unloading Toko</label>
+            <div class="flex items-center gap-1 font-bold text-slate-800">
+              <input type="number" id="param-unloading" value="60" min="15" max="180" onchange="runAutoRouting()" class="w-12 border border-slate-300 rounded px-1.5 py-0.5 text-xs font-bold tabular-nums focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+              <span>menit/toko</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="h-7 w-px bg-slate-200 hidden lg:block"></div>
+
+        <div class="hidden lg:flex items-center gap-3 text-[11px] text-slate-600">
+          <span class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-blue-50 text-blue-700 font-semibold border border-blue-200">
+            Shift 1: 3 Ritase (Mulai 05:00)
+          </span>
+          <span class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-purple-50 text-purple-700 font-semibold border border-purple-200">
+            Shift 2: 2 Ritase (Waktu Optimal)
+          </span>
+        </div>
+      </div>
+
+      <button onclick="runAutoRouting(true)" class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-xs font-bold shadow-sm transition cursor-pointer">
+        <i data-lucide="zap" class="w-4 h-4"></i>
+        <span>Hitung Ulang Rute Otomatis</span>
+      </button>
+    </section>
+
+    <!-- KPI Summary Cards -->
+    <section class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5" id="kpi-container">
+      <!-- Populated dynamically -->
+    </section>
+
+    <!-- Summary Kelayakan Jam Kirim Toko (<= 21:00 vs > 21:00) -->
+    <section id="store-delivery-summary" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <!-- Populated dynamically -->
+    </section>
+
+    <!-- Warning / Alert Box if any Unassigned Orders -->
+    <div id="unassigned-banner" class="hidden bg-amber-50 border border-amber-300 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-start gap-2.5">
+        <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
+        <div class="text-xs text-amber-900">
+          <p class="font-bold" id="unassigned-banner-title">Terdapat order yang belum mendapat jadwal trip!</p>
+          <p class="text-amber-800 mt-0.5" id="unassigned-banner-desc">Silakan cek tab Sisa Muatan atau tambah driver/shift aktif.</p>
+        </div>
+      </div>
+      <button onclick="switchTab('unassigned')" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold transition cursor-pointer">
+        Lihat Sisa Muatan
+      </button>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="border-b border-slate-200 flex items-center gap-1 overflow-x-auto">
+      <button onclick="switchTab('routing')" id="tab-btn-routing" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 border-indigo-600 text-indigo-600 flex items-center gap-2 whitespace-nowrap cursor-pointer">
+        <i data-lucide="truck" class="w-4 h-4"></i>
+        <span>1. Plan Routing &amp; Jadwal Dock</span>
+        <span id="badge-trips" class="px-2 py-0.5 rounded-full text-[11px] bg-indigo-100 text-indigo-700 tabular-nums">0</span>
+      </button>
+
+      <button onclick="switchTab('orders')" id="tab-btn-orders" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900 flex items-center gap-2 whitespace-nowrap cursor-pointer">
+        <i data-lucide="clipboard-list" class="w-4 h-4"></i>
+        <span>2. Edit Order Harian</span>
+        <span id="badge-orders" class="px-2 py-0.5 rounded-full text-[11px] bg-slate-200 text-slate-700 tabular-nums">37</span>
+      </button>
+
+      <button onclick="switchTab('toko')" id="tab-btn-toko" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900 flex items-center gap-2 whitespace-nowrap cursor-pointer">
+        <i data-lucide="store" class="w-4 h-4"></i>
+        <span>3. Master Toko &amp; Akses Mobil (1/0)</span>
+        <span class="px-2 py-0.5 rounded-full text-[11px] bg-slate-200 text-slate-700 tabular-nums">37</span>
+      </button>
+
+      <button onclick="switchTab('driver')" id="tab-btn-driver" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900 flex items-center gap-2 whitespace-nowrap cursor-pointer">
+        <i data-lucide="users" class="w-4 h-4"></i>
+        <span>4. Master Driver &amp; Armada</span>
+        <span id="badge-drivers" class="px-2 py-0.5 rounded-full text-[11px] bg-slate-200 text-slate-700 tabular-nums">19</span>
+      </button>
+
+      <button onclick="switchTab('unassigned')" id="tab-btn-unassigned" class="tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900 flex items-center gap-2 whitespace-nowrap cursor-pointer">
+        <i data-lucide="package-x" class="w-4 h-4"></i>
+        <span>5. Sisa Muatan</span>
+        <span id="badge-unassigned" class="px-2 py-0.5 rounded-full text-[11px] bg-slate-200 text-slate-700 tabular-nums">0</span>
+      </button>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: PLAN ROUTING & JADWAL DOCK                                     -->
+    <!-- ===================================================================== -->
+    <section id="tab-panel-routing" class="tab-panel space-y-4">
+
+      <!-- Visualisasi Antrean 3 Loading Dock -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <span class="p-1.5 rounded-lg bg-indigo-50 text-indigo-600"><i data-lucide="layout-grid" class="w-4 h-4"></i></span>
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Antrean Kapasitas Loading Dock DC (Maksimal 3 Mobil Berbarengan)</h2>
+              <p class="text-xs text-slate-500">Setiap mobil membutuhkan waktu 60 menit di dock sebelum ETD berangkat.</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-blue-50 text-blue-700 font-semibold">
+              <span class="w-2 h-2 rounded-full bg-blue-600"></span> Shift 1 (05:00–15:00)
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-purple-50 text-purple-700 font-semibold">
+              <span class="w-2 h-2 rounded-full bg-purple-600"></span> Shift 2 (15:00–24:00)
+            </span>
+          </div>
+        </div>
+        <div id="dock-timeline-container" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- Filter & View Switcher -->
+      <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-xs flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+          <div class="relative flex-1 max-w-xs">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="filter-search" oninput="renderRoutingView()" placeholder="Cari toko, plat nomor, driver..." class="w-full pl-9 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+
+          <select id="filter-shift" onchange="renderRoutingView()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-medium bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+            <option value="ALL">Semua Shift</option>
+            <option value="1">Shift 1 (05:00 - 15:00)</option>
+            <option value="2">Shift 2 (15:00 - 24:00)</option>
+          </select>
+
+          <select id="filter-dock" onchange="renderRoutingView()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-medium bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+            <option value="ALL">Semua Dock</option>
+            <option value="1">Dock 1</option>
+            <option value="2">Dock 2</option>
+            <option value="3">Dock 3</option>
+          </select>
+
+          <select id="filter-vehicle" onchange="renderRoutingView()" class="border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-medium bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+            <option value="ALL">Semua Armada (10 Unit)</option>
+          </select>
+        </div>
+
+        <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-lg border border-slate-200">
+          <button onclick="setRoutingViewMode('table')" id="btn-view-table" class="px-3 py-1 rounded-md text-xs font-bold bg-white text-slate-900 shadow-2xs flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="table" class="w-3.5 h-3.5"></i> Tabel Detail
+          </button>
+          <button onclick="setRoutingViewMode('cards')" id="btn-view-cards" class="px-3 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="layout-list" class="w-3.5 h-3.5"></i> Kartu Trip
+          </button>
+        </div>
+      </div>
+
+      <!-- Table View -->
+      <div id="routing-table-wrapper" class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-900 text-slate-200 border-b border-slate-800">
+                <th class="py-3 px-3 font-semibold">Trip &amp; Shift</th>
+                <th class="py-3 px-3 font-semibold">Dock</th>
+                <th class="py-3 px-3 font-semibold">Armada &amp; Driver</th>
+                <th class="py-3 px-3 font-semibold">Rute Toko Tujuan &amp; Estimasi Tiba</th>
+                <th class="py-3 px-3 font-semibold">Muatan (CTN / Plt)</th>
+                <th class="py-3 px-3 font-semibold bg-indigo-950/80 text-indigo-200">Start Loading</th>
+                <th class="py-3 px-3 font-semibold bg-indigo-950/80 text-emerald-300">ETD (Berangkat)</th>
+                <th class="py-3 px-3 font-semibold">Durasi Trip</th>
+                <th class="py-3 px-3 font-semibold bg-slate-800 text-amber-300">ETA Kembali DC</th>
+                <th class="py-3 px-3 font-semibold bg-slate-800 text-sky-300">ETD Selanjutnya</th>
+                <th class="py-3 px-3 font-semibold bg-emerald-950/80 text-emerald-200 min-w-[205px]">Status Operasional (Klik Done)</th>
+                <th class="py-3 px-3 font-semibold text-center">Peta</th>
+              </tr>
+            </thead>
+            <tbody id="routing-tbody" class="divide-y divide-slate-200">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Cards View -->
+      <div id="routing-cards-wrapper" class="hidden grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: EDIT ORDER HARIAN                                              -->
+    <!-- ===================================================================== -->
+    <section id="tab-panel-orders" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">Edit Data Order Harian (Real-Time Auto-Routing)</h2>
+          <p class="text-xs text-slate-500">Ubah QTY CTN atau status Prioritas kapan pun. Setiap perubahan langsung menghitung ulang rute dan otomatis tersimpan.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="order-search" oninput="renderOrdersTable()" placeholder="Cari nama toko..." class="pl-9 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+          <button onclick="openAddOrderModal()" class="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-2xs transition cursor-pointer">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Tambah Order Toko</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-900 text-slate-200">
+                <th class="py-3 px-3 font-semibold w-12">No</th>
+                <th class="py-3 px-3 font-semibold">Nama Toko</th>
+                <th class="py-3 px-3 font-semibold">Jarak (KM)</th>
+                <th class="py-3 px-3 font-semibold">Waktu Tempuh (Mnt)</th>
+                <th class="py-3 px-3 font-semibold">Prioritas</th>
+                <th class="py-3 px-3 font-semibold">QTY Order (CTN)</th>
+                <th class="py-3 px-3 font-semibold">Est. Pallet (35 CTN/Plt)</th>
+                <th class="py-3 px-3 font-semibold">Kebutuhan Trip</th>
+                <th class="py-3 px-3 font-semibold text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="orders-tbody" class="divide-y divide-slate-200">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: MASTER TOKO & KELAYAKAN ARMADA (1 / 0)                         -->
+    <!-- ===================================================================== -->
+    <section id="tab-panel-toko" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900">Matriks Kelayakan Toko &amp; Armada (Klik Angka 1 / 0)</h2>
+          <p class="text-xs text-slate-500">Klik tombol <span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">1</span> untuk mengubah menjadi <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-bold">0</span> jika toko tidak bisa menerima mobil tertentu. Sistem langsung mengalihkan ke mobil lain.</p>
+        </div>
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+          <input type="text" id="toko-search" oninput="renderMasterTokoTable()" placeholder="Cari toko..." class="pl-9 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-900 text-slate-200">
+                <th class="py-3 px-3 font-semibold sticky left-0 bg-slate-900 z-10 min-w-[160px]">Store</th>
+                <th class="py-3 px-2.5 font-semibold text-center">Jarak</th>
+                <th class="py-3 px-2.5 font-semibold text-center">Waktu</th>
+                <th class="py-3 px-2.5 font-semibold text-center">Prio</th>
+                <th class="py-2 px-2 font-semibold text-center bg-slate-800 whitespace-nowrap">B 9174 TCW</th>
+                <th class="py-2 px-2 font-semibold text-center bg-slate-800 whitespace-nowrap">B 9176 TCW</th>
+                <th class="py-2 px-2 font-semibold text-center bg-slate-800 whitespace-nowrap">B 9189 TCW</th>
+                <th class="py-2 px-2 font-semibold text-center bg-slate-800 whitespace-nowrap">B 9193 TCW</th>
+                <th class="py-2 px-2 font-semibold text-center bg-slate-800 whitespace-nowrap">B 9194 TCW</th>
+                <th class="py-2 px-2 font-semibold text-center bg-slate-800 whitespace-nowrap">B 9195 TCW</th>
+                <th class="py-2 px-2 font-semibold text-center bg-slate-800 whitespace-nowrap">B 9256 SCK</th>
+                <th class="py-2 px-2 font-semibold text-center bg-slate-800 whitespace-nowrap">B 9260 SCK</th>
+                <th class="py-2 px-2 font-semibold text-center bg-slate-800 whitespace-nowrap">B 9342 SCK</th>
+                <th class="py-2 px-2 font-semibold text-center bg-slate-800 whitespace-nowrap">B 9347 SCK</th>
+              </tr>
+            </thead>
+            <tbody id="toko-tbody" class="divide-y divide-slate-200">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 4: MASTER DRIVER & RINGKASAN UTILISASI ARMADA                     -->
+    <!-- ===================================================================== -->
+    <section id="tab-panel-driver" class="tab-panel hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Master Driver Table -->
+        <div class="lg:col-span-7 bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+          <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Master Driver &amp; Absensi Harian</h2>
+              <p class="text-xs text-slate-500">Klik langsung kolom Nama Driver untuk mengedit, atau ubah Shift, Max Trip &amp; Status ON/OFF.</p>
+            </div>
+            <button onclick="addNewDriver()" class="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow-2xs transition cursor-pointer">
+              <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+              <span>+ Tambah Driver</span>
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-900 text-slate-200">
+                  <th class="py-2.5 px-3 font-semibold w-10">No</th>
+                  <th class="py-2.5 px-3 font-semibold">Nama Driver (Klik untuk Edit)</th>
+                  <th class="py-2.5 px-3 font-semibold">Shift</th>
+                  <th class="py-2.5 px-3 font-semibold">Jam Kerja</th>
+                  <th class="py-2.5 px-3 font-semibold text-center">Max Trip</th>
+                  <th class="py-2.5 px-3 font-semibold text-center">Status Absen</th>
+                  <th class="py-2.5 px-3 font-semibold text-center">Hapus</th>
+                </tr>
+              </thead>
+              <tbody id="driver-tbody" class="divide-y divide-slate-200">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Ringkasan Utilisasi 10 Mobil -->
+        <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+          <div class="p-4 border-b border-slate-200">
+            <h2 class="text-sm font-bold text-slate-900">Utilisasi 10 Unit Armada Hari Ini</h2>
+            <p class="text-xs text-slate-500">Total trip, total CTN, dan jam operasional per unit kendaraan.</p>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-slate-900 text-slate-200">
+                  <th class="py-2.5 px-3 font-semibold">Plat Nomor</th>
+                  <th class="py-2.5 px-3 font-semibold text-center">Total Trip</th>
+                  <th class="py-2.5 px-3 font-semibold text-right">Total CTN</th>
+                  <th class="py-2.5 px-3 font-semibold">Jadwal Operasional</th>
+                </tr>
+              </thead>
+              <tbody id="fleet-summary-tbody" class="divide-y divide-slate-200">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 5: SISA MUATAN / UNASSIGNED ORDERS                                -->
+    <!-- ===================================================================== -->
+    <section id="tab-panel-unassigned" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
+        <h2 class="text-sm font-bold text-slate-900">Daftar Muatan Belum Terjadwal (Overflow Kapasitas Shift / Armada)</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Muatan di bawah ini melebihi batas jam kerja Shift 1 (05:00–15:00) &amp; Shift 2 (15:00–24:00) atau tidak memiliki mobil yang diizinkan (angka 1) di Master Toko.</p>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-900 text-slate-200">
+                <th class="py-3 px-3 font-semibold">No</th>
+                <th class="py-3 px-3 font-semibold">Toko</th>
+                <th class="py-3 px-3 font-semibold">Keterangan</th>
+                <th class="py-3 px-3 font-semibold">QTY (CTN)</th>
+                <th class="py-3 px-3 font-semibold">Jarak / Waktu</th>
+                <th class="py-3 px-3 font-semibold">Penyebab</th>
+              </tr>
+            </thead>
+            <tbody id="unassigned-tbody" class="divide-y divide-slate-200">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal Tambah Order Baru -->
+  <div id="add-order-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h3 class="text-sm font-extrabold text-slate-900">Tambah Order Pengiriman Baru</h3>
+        <button onclick="closeAddOrderModal()" class="text-slate-400 hover:text-slate-700 cursor-pointer"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Pilih Toko dari Master Toko</label>
+          <select id="modal-store-select" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-indigo-500 focus:outline-none"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">QTY Order (CTN)</label>
+            <input type="number" id="modal-store-ctn" value="250" min="1" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-bold tabular-nums focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Prioritas</label>
+            <select id="modal-store-prio" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-xs font-medium focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+              <option value="0">Normal (0)</option>
+              <option value="1">Prioritas 1</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+        <button onclick="closeAddOrderModal()" class="px-3.5 py-2 rounded-lg border border-slate-300 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer">Batal</button>
+        <button onclick="confirmAddOrder()" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs cursor-pointer">Simpan &amp; Hitung Rute</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // MASTER DATA AWAL (100% DARI TEMPLATE ROUTING.xlsx)
+    // =========================================================================
+    const VEHICLES = [
+      "B 9174 TCW", "B 9176 TCW", "B 9189 TCW", "B 9193 TCW", "B 9194 TCW",
+      "B 9195 TCW", "B 9256 SCK", "B 9260 SCK", "B 9342 SCK", "B 9347 SCK"
+    ];
+
+    const ORIGIN_URL = "https://maps.app.goo.gl/ReVfSUynB3q2ptzg9";
+    const STORAGE_KEY = "delivery_control_tower_v4";
+
+    const INITIAL_MASTER_TOKO = [
+      { nama: "Adam Malik", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/9WPZY7YaPCaJvHXh6", jarak: 25, waktu: 75, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Bhayangkara", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/P7j5CbRZKBJ7J2i97", jarak: 65, waktu: 195, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Cemara Raya", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/5nU5MEJtG9TRNtmR8", jarak: 6, waktu: 18, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "CIATER", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/eVY7SUJx6SnXVYJA9", jarak: 24, waktu: 72, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Cibodas", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/r2bwmuLtu8j37TE57", jarak: 7, waktu: 21, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Cijengir", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/Gkgoh3aKUgqhTVoeA", jarak: 15, waktu: 45, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Cikande", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/5EYVoDjVVh77gS9Q7", jarak: 50, waktu: 150, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Cukang Galih", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/GqnNy8GKXbkgBEHW7", jarak: 25, waktu: 75, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Curug", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/jwZquvJAcYhSwcLT9", jarak: 20, waktu: 60, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Dasana", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/DnWZPGnEtuAv1DGC8", jarak: 15, waktu: 45, prioritas: 1, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Delatinos", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/aA4tqaPAuJN1Ytmz8", jarak: 25, waktu: 75, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "DR Setiabudi", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/s9zF9DuWymn3LWyX8", jarak: 35, waktu: 105, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Kampung Kelapa", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/8KK2U2iQyNkRZWDD6", jarak: 7, waktu: 21, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Kejaksaan", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/soLi4t1MiHPuNqg98", jarak: 25, waktu: 75, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Kisamaun", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/tyYG3jzQArpm672L6", jarak: 7, waktu: 21, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Kotabumi", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/VcLiGfxsXFkdcsb5A", jarak: 15, waktu: 45, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Kunciran", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/hpYsD2YwqfeVCsXL7", jarak: 15, waktu: 45, prioritas: 1, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Legok", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/3noRYmVor48jneYw8", jarak: 20, waktu: 60, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Merpati Raya", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/9eXaSkGMDMsNoJrk9", jarak: 25, waktu: 75, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Panarub", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/YcmzVFot7JQe6Nb57", jarak: 9, waktu: 27, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Pasar Cisoka", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/TLSociNzbt6BEjUp7", jarak: 40, waktu: 120, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Pasar Kemis", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/mf7FuUsECkQKQcVZA", jarak: 25, waktu: 75, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Pasar Mutiara Raya", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/wHygmHNYtF5YmwKM6", jarak: 10, waktu: 30, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Pasir Jaya", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/eh5NAX6uWmGU2UcR6", jarak: 25, waktu: 75, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Perum Aryana", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/Y13SnvLa9nGicQ1t9", jarak: 15, waktu: 45, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Poris Indah", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/JfeLEq8guu8Yc9xN9", jarak: 15, waktu: 45, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Rancagong", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/34jBavdBAvAZMDoC7", jarak: 25, waktu: 75, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Sangiang", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/NjbXEsqfFmc8c4Xo6", jarak: 10, waktu: 30, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Sepatan", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/KQUaxfWzxk2y5VzZ8", jarak: 25, waktu: 75, prioritas: 1, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Sudirman", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/BMosMQuWqBQgKqLA6", jarak: 35, waktu: 105, prioritas: 1, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Sunan Giri", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/cWzB9KnQ3QDNuK7p9", jarak: 16, waktu: 48, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Talaga Bestari", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/Vx3bKR1rXVBMvCu28", jarak: 25, waktu: 75, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Unyur", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/w1t3LctkBt3Pdqje9", jarak: 70, waktu: 210, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Uwung Jaya", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/Ha61aHoAiNAJimVY8", jarak: 10, waktu: 30, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Villa Mutiara Pluit", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/X5PZceYfJ8RXfEzf8", jarak: 15, waktu: 45, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Villa Tangerang Elok", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/dHBebMN47EbDyryN9", jarak: 15, waktu: 45, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] },
+      { nama: "Warisan Bangsa Serang", asalUrl: ORIGIN_URL, tujuanUrl: "https://maps.app.goo.gl/ABTBRtSmV4ebaLkbA", jarak: 50, waktu: 150, prioritas: 0, allowed: [1,1,1,1,1,1,1,1,1,1] }
+    ];
+
+    const INITIAL_MASTER_DRIVER = [
+      { nama: "Dede Hermansyah", shift: 1, status: "ON", maxTrip: 3 },
+      { nama: "Suhendar", shift: 1, status: "ON", maxTrip: 3 },
+      { nama: "Angga", shift: 1, status: "ON", maxTrip: 3 },
+      { nama: "Ahmad Jaenudin", shift: 1, status: "ON", maxTrip: 3 },
+      { nama: "Wawan", shift: 1, status: "ON", maxTrip: 3 },
+      { nama: "Hakiki", shift: 1, status: "ON", maxTrip: 3 },
+      { nama: "Muhammad Fahrur Rozi", shift: 1, status: "ON", maxTrip: 3 },
+      { nama: "Fajarudin", shift: 1, status: "ON", maxTrip: 3 },
+      { nama: "Sangsang", shift: 1, status: "ON", maxTrip: 3 },
+      { nama: "Muhajir", shift: 1, status: "ON", maxTrip: 3 },
+      { nama: "Yadin", shift: 2, status: "ON", maxTrip: 2 },
+      { nama: "Gilang Ramadhan", shift: 2, status: "ON", maxTrip: 2 },
+      { nama: "Adi Saepudin", shift: 2, status: "ON", maxTrip: 2 },
+      { nama: "Fuad Zaen", shift: 2, status: "ON", maxTrip: 2 },
+      { nama: "Yusup", shift: 2, status: "ON", maxTrip: 2 },
+      { nama: "Dicky Abdillah", shift: 2, status: "ON", maxTrip: 2 },
+      { nama: "Indra irawan", shift: 2, status: "ON", maxTrip: 2 },
+      { nama: "Hendra Maulana", shift: 2, status: "ON", maxTrip: 2 },
+      { nama: "Jalaludin", shift: 2, status: "ON", maxTrip: 2 }
+    ];
+
+    const INITIAL_ORDERS = [
+      { nama: "Adam Malik", ctn: 213, prioritas: 0 },
+      { nama: "Bhayangkara", ctn: 329, prioritas: 0 },
+      { nama: "Cemara Raya", ctn: 239, prioritas: 0 },
+      { nama: "CIATER", ctn: 188, prioritas: 0 },
+      { nama: "Cibodas", ctn: 884, prioritas: 0 },
+      { nama: "Cijengir", ctn: 188, prioritas: 0 },
+      { nama: "Cikande", ctn: 233, prioritas: 0 },
+      { nama: "Cukang Galih", ctn: 531, prioritas: 0 },
+      { nama: "Curug", ctn: 657, prioritas: 0 },
+      { nama: "Dasana", ctn: 513, prioritas: 1 },
+      { nama: "Delatinos", ctn: 121, prioritas: 0 },
+      { nama: "DR Setiabudi", ctn: 150, prioritas: 0 },
+      { nama: "Kampung Kelapa", ctn: 288, prioritas: 0 },
+      { nama: "Kejaksaan", ctn: 193, prioritas: 0 },
+      { nama: "Kisamaun", ctn: 156, prioritas: 0 },
+      { nama: "Kotabumi", ctn: 694, prioritas: 0 },
+      { nama: "Kunciran", ctn: 441, prioritas: 1 },
+      { nama: "Legok", ctn: 677, prioritas: 0 },
+      { nama: "Merpati Raya", ctn: 130, prioritas: 0 },
+      { nama: "Panarub", ctn: 842, prioritas: 0 },
+      { nama: "Pasar Cisoka", ctn: 384, prioritas: 0 },
+      { nama: "Pasar Kemis", ctn: 431, prioritas: 0 },
+      { nama: "Pasar Mutiara Raya", ctn: 996, prioritas: 0 },
+      { nama: "Pasir Jaya", ctn: 568, prioritas: 0 },
+      { nama: "Perum Aryana", ctn: 172, prioritas: 0 },
+      { nama: "Poris Indah", ctn: 587, prioritas: 0 },
+      { nama: "Rancagong", ctn: 508, prioritas: 0 },
+      { nama: "Sangiang", ctn: 240, prioritas: 0 },
+      { nama: "Sepatan", ctn: 487, prioritas: 1 },
+      { nama: "Sudirman", ctn: 363, prioritas: 1 },
+      { nama: "Sunan Giri", ctn: 131, prioritas: 0 },
+      { nama: "Talaga Bestari", ctn: 458, prioritas: 0 },
+      { nama: "Unyur", ctn: 411, prioritas: 0 },
+      { nama: "Uwung Jaya", ctn: 162, prioritas: 0 },
+      { nama: "Villa Mutiara Pluit", ctn: 310, prioritas: 0 },
+      { nama: "Villa Tangerang Elok", ctn: 304, prioritas: 0 },
+      { nama: "Warisan Bangsa Serang", ctn: 729, prioritas: 0 }
+    ];
+
+    // =========================================================================
+    // STATE APLIKASI
+    // =========================================================================
+    let masterToko = [];
+    let masterDriver = [];
+    let orders = [];
+    let tripStatuses = {}; // { [tripNo]: { loading: bool, jalan: bool, kembali: bool } }
+
+    let generatedTrips = [];
+    let unassignedChunks = [];
+    let currentRoutingView = 'table';
+
+    // Cloud Real-Time Sync State
+    let cloudSyncHandlers = null;
+    let isApplyingRemoteUpdate = false;
+    let cloudSaveTimer = null;
+
+    // BroadcastChannel untuk sinkronisasi instan antar-tab di perangkat yang sama
+    const localTabChannel = (typeof BroadcastChannel !== 'undefined')
+      ? new BroadcastChannel('delivery_control_tower_channel_v4')
+      : null;
+
+    if (localTabChannel) {
+      localTabChannel.onmessage = (event) => {
+        if (event.data && event.data.type === 'STATE_UPDATED' && event.data.payload) {
+          applyRemoteState(event.data.payload, false);
+        }
+      };
+    }
+
+    // =========================================================================
+    // HELPER WAKTU, NOTIFIKASI & BADGE SYNC
+    // =========================================================================
+    function showToast(message, isError = false) {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold text-white border transition-all duration-300 ${
+        isError ? 'bg-rose-700 border-rose-500' : 'bg-slate-900 border-slate-700'
+      }`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    function updateSyncBadge(mode, labelText) {
+      const badge = document.getElementById('cloud-sync-badge');
+      if (!badge) return;
+      const dot = badge.querySelector('span:first-child');
+      const label = badge.querySelector('span:last-child');
+      if (label) label.textContent = labelText;
+
+      badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ';
+      if (mode === 'online') {
+        badge.className += 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
+        if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+      } else if (mode === 'error') {
+        badge.className += 'bg-rose-500/20 text-rose-300 border-rose-500/30';
+        if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-rose-400';
+      } else {
+        badge.className += 'bg-slate-700/80 text-slate-300 border-slate-600';
+        if (dot) dot.className = 'w-1.5 h-1.5 rounded-full bg-slate-400';
+      }
+    }
+
+    function minutesToTimeStr(mins) {
+      if (mins === null || mins === undefined || Number.isNaN(mins)) return '-';
+      const total = Math.max(0, Math.round(mins));
+      if (total >= 1440) {
+        const h = Math.floor(total / 60);
+        const m = total % 60;
+        return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')} (+1h)`;
+      }
+      const h = Math.floor(total / 60);
+      const m = total % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    function getStoreMaster(storeName) {
+      const target = String(storeName || '').trim().toLowerCase();
+      return masterToko.find(t => String(t.nama || '').trim().toLowerCase() === target) || null;
+    }
+
+    // =========================================================================
+    // PENYIMPANAN & SINKRONISASI STATE
+    // =========================================================================
+    function collectCurrentState() {
+      return {
+        masterToko,
+        masterDriver,
+        orders,
+        tripStatuses,
+        params: {
+          maxCtn: Number(document.getElementById('param-max-ctn')?.value) || 350,
+          loading: Number(document.getElementById('param-loading')?.value) || 60,
+          docks: Number(document.getElementById('param-docks')?.value) || 3,
+          unloading: Number(document.getElementById('param-unloading')?.value) || 60,
+          dispatchDate: document.getElementById('dispatch-date')?.value || '2026-12-04'
+        }
+      };
+    }
+
+    function saveStateToStorage() {
+      const payload = collectCurrentState();
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch (e) {
+        console.warn('Gagal menyimpan ke localStorage:', e);
+      }
+
+      if (!isApplyingRemoteUpdate && localTabChannel) {
+        try {
+          localTabChannel.postMessage({ type: 'STATE_UPDATED', payload });
+        } catch (e) {}
+      }
+
+      if (!isApplyingRemoteUpdate && window.cloudSyncHandlers && typeof window.cloudSyncHandlers.pushState === 'function') {
+        clearTimeout(cloudSaveTimer);
+        cloudSaveTimer = setTimeout(() => {
+          window.cloudSyncHandlers.pushState(payload);
+        }, 250);
+      }
+    }
+    window.saveStateToStorage = saveStateToStorage;
+
+    function applyRemoteState(parsed, notifyRemote = true) {
+      if (!parsed || !Array.isArray(parsed.masterToko) || !Array.isArray(parsed.masterDriver) || !Array.isArray(parsed.orders)) {
+        return;
+      }
+      isApplyingRemoteUpdate = true;
+      try {
+        masterToko = parsed.masterToko;
+        masterDriver = parsed.masterDriver;
+        orders = parsed.orders;
+        tripStatuses = parsed.tripStatuses || {};
+        if (parsed.params) {
+          if (parsed.params.maxCtn && document.getElementById('param-max-ctn')) {
+            document.getElementById('param-max-ctn').value = parsed.params.maxCtn;
+          }
+          if (parsed.params.loading && document.getElementById('param-loading')) {
+            document.getElementById('param-loading').value = parsed.params.loading;
+          }
+          if (parsed.params.docks && document.getElementById('param-docks')) {
+            document.getElementById('param-docks').value = parsed.params.docks;
+          }
+          if (parsed.params.unloading && document.getElementById('param-unloading')) {
+            document.getElementById('param-unloading').value = parsed.params.unloading;
+          }
+          if (parsed.params.dispatchDate && document.getElementById('dispatch-date')) {
+            document.getElementById('dispatch-date').value = parsed.params.dispatchDate;
+          }
+        }
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+        } catch (e) {}
+        runAutoRouting(false);
+        if (notifyRemote) {
+          showToast('Data diperbarui otomatis dari perangkat tim lain.');
+        }
+      } finally {
+        isApplyingRemoteUpdate = false;
+      }
+    }
+
+    function loadInitialState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.masterToko) && Array.isArray(parsed.masterDriver) && Array.isArray(parsed.orders)) {
+            masterToko = parsed.masterToko;
+            masterDriver = parsed.masterDriver;
+            orders = parsed.orders;
+            tripStatuses = parsed.tripStatuses || {};
+            if (parsed.params) {
+              if (parsed.params.maxCtn) document.getElementById('param-max-ctn').value = parsed.params.maxCtn;
+              if (parsed.params.loading) document.getElementById('param-loading').value = parsed.params.loading;
+              if (parsed.params.docks) document.getElementById('param-docks').value = parsed.params.docks;
+              if (parsed.params.unloading) document.getElementById('param-unloading').value = parsed.params.unloading;
+              if (parsed.params.dispatchDate) document.getElementById('dispatch-date').value = parsed.params.dispatchDate;
+            }
+            return;
+          }
+        }
+      } catch (e) {
+        console.warn('Gagal membaca state lokal, memakai data awal:', e);
+      }
+
+      masterToko = JSON.parse(JSON.stringify(INITIAL_MASTER_TOKO));
+      masterDriver = JSON.parse(JSON.stringify(INITIAL_MASTER_DRIVER));
+      orders = JSON.parse(JSON.stringify(INITIAL_ORDERS));
+      tripStatuses = {};
+    }
+
+    function resetDefaultData() {
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch (e) {}
+      masterToko = JSON.parse(JSON.stringify(INITIAL_MASTER_TOKO));
+      masterDriver = JSON.parse(JSON.stringify(INITIAL_MASTER_DRIVER));
+      orders = JSON.parse(JSON.stringify(INITIAL_ORDERS));
+      tripStatuses = {};
+      document.getElementById('param-max-ctn').value = 350;
+      document.getElementById('param-loading').value = 60;
+      document.getElementById('param-docks').value = 3;
+      document.getElementById('param-unloading').value = 60;
+      document.getElementById('dispatch-date').value = '2026-12-04';
+      saveStateToStorage();
+      runAutoRouting(true);
+      showToast('Data dikembalikan ke template awal.');
+    }
+
+    // =========================================================================
+    // ALGORITMA AUTO-ROUTING, MULTI-DROP BUNDLING & ANTREAN 3 DOCK
+    // =========================================================================
+    function runAutoRouting(showNotify = false) {
+      try {
+        const maxCtn = Math.max(1, Number(document.getElementById('param-max-ctn')?.value) || 350);
+        const loadingMin = Math.max(0, Number(document.getElementById('param-loading')?.value) || 60);
+        const numDocks = Math.max(1, Math.min(10, Number(document.getElementById('param-docks')?.value) || 3));
+        const unloadingMin = Math.max(0, Number(document.getElementById('param-unloading')?.value) || 60);
+
+        // 1. Pecah order per toko menjadi potongan <= maxCtn (split order)
+        const rawChunks = [];
+        const blockedStores = [];
+
+        orders.forEach((ord, idx) => {
+          const storeMeta = getStoreMaster(ord.nama);
+          const totalCtn = Math.max(0, Number(ord.ctn) || 0);
+          if (totalCtn <= 0) return;
+
+          const jarak = storeMeta ? Number(storeMeta.jarak) || 0 : 15;
+          const waktu = storeMeta ? Number(storeMeta.waktu) || 45 : 45;
+          const prio = (Number(ord.prioritas) === 1 || (storeMeta && Number(storeMeta.prioritas) === 1)) ? 1 : 0;
+          const allowed = storeMeta && Array.isArray(storeMeta.allowed) ? storeMeta.allowed : [1,1,1,1,1,1,1,1,1,1];
+          const allowedVehicles = VEHICLES.filter((_, vIdx) => Number(allowed[vIdx]) === 1);
+
+          if (allowedVehicles.length === 0) {
+            blockedStores.push({
+              store: ord.nama,
+              ctn: totalCtn,
+              jarak,
+              waktu,
+              reason: 'Tidak ada mobil yang diizinkan (semua bernilai 0 di Master Toko)'
+            });
+            return;
+          }
+
+          const numParts = Math.ceil(totalCtn / maxCtn);
+          let remaining = totalCtn;
+          for (let p = 1; p <= numParts; p++) {
+            const partCtn = Math.min(maxCtn, remaining);
+            remaining -= partCtn;
+            rawChunks.push({
+              id: `${ord.nama}-${idx}-${p}`,
+              store: ord.nama,
+              partIndex: p,
+              totalParts: numParts,
+              ctn: partCtn,
+              pallet: Math.max(1, Math.ceil(partCtn / 35)),
+              jarak,
+              waktu,
+              prioritas: prio,
+              allowedVehicles,
+              tujuanUrl: storeMeta ? storeMeta.tujuanUrl : ORIGIN_URL
+            });
+          }
+        });
+
+        // Urutkan prioritas dulu, lalu muatan terbesar agar muatan kecil mudah digabung
+        rawChunks.sort((a, b) => {
+          if (b.prioritas !== a.prioritas) return b.prioritas - a.prioritas;
+          return b.ctn - a.ctn;
+        });
+
+        // 2. Multi-drop bundling mempertimbangkan efisiensi muatan (CTN), jarak, dan waktu tempuh
+        const usedChunkIds = new Set();
+        const bundles = [];
+
+        for (let i = 0; i < rawChunks.length; i++) {
+          const seed = rawChunks[i];
+          if (usedChunkIds.has(seed.id)) continue;
+
+          usedChunkIds.add(seed.id);
+          const group = [seed];
+          let currentCtn = seed.ctn;
+
+          // Cari potongan lain yang muat di sisa kapasitas dan punya irisan armada
+          while (currentCtn < maxCtn) {
+            let bestCandidate = null;
+            let bestScore = Infinity;
+
+            for (let j = 0; j < rawChunks.length; j++) {
+              const cand = rawChunks[j];
+              if (usedChunkIds.has(cand.id)) continue;
+              if (currentCtn + cand.ctn > maxCtn) continue;
+              if (group.length >= 4) continue;
+
+              // Cek irisan kendaraan yang diizinkan
+              const commonVehicles = cand.allowedVehicles.filter(v =>
+                group.every(item => item.allowedVehicles.includes(v))
+              );
+              if (commonVehicles.length === 0) continue;
+
+              // Selisih waktu & jarak terhadap rata-rata grup
+              const avgTime = group.reduce((s, g) => s + g.waktu, 0) / group.length;
+              const avgDist = group.reduce((s, g) => s + g.jarak, 0) / group.length;
+              const timeDiff = Math.abs(cand.waktu - avgTime);
+              const distDiff = Math.abs(cand.jarak - avgDist);
+              const remainingSpace = maxCtn - (currentCtn + cand.ctn);
+
+              // Skor lebih kecil = lebih efisien (mengisi kapasitas + waktu/jarak berdekatan)
+              const score = (timeDiff * 1.4) + (distDiff * 1.2) + (remainingSpace * 0.15);
+              if (score < bestScore) {
+                bestScore = score;
+                bestCandidate = cand;
+              }
+            }
+
+            if (!bestCandidate) break;
+            usedChunkIds.add(bestCandidate.id);
+            group.push(bestCandidate);
+            currentCtn += bestCandidate.ctn;
+          }
+
+          // Urutkan stop dalam grup berdasarkan kedekatan waktu tempuh (nearest-style)
+          group.sort((a, b) => a.waktu - b.waktu);
+
+          const commonAllowed = VEHICLES.filter(v =>
+            group.every(item => item.allowedVehicles.includes(v))
+          );
+
+          // Estimasi waktu tempuh multi-drop (rute berurutan + selisih antar stop)
+          let travelOneWay = group[0].waktu;
+          let maxDistOneWay = group[0].jarak;
+          for (let k = 1; k < group.length; k++) {
+            const hopTime = Math.max(15, Math.round(Math.abs(group[k].waktu - group[k - 1].waktu) * 0.65 + 15));
+            const hopDist = Math.max(4, Math.round(Math.abs(group[k].jarak - group[k - 1].jarak) * 0.65 + 4));
+            travelOneWay += hopTime;
+            maxDistOneWay += hopDist;
+          }
+
+          const totalUnload = group.length * unloadingMin;
+          const totalRoundTripMin = (travelOneWay * 2) + totalUnload;
+          const totalCtn = group.reduce((s, g) => s + g.ctn, 0);
+          const totalPallet = group.reduce((s, g) => s + g.pallet, 0);
+          const hasPriority = group.some(g => g.prioritas === 1) ? 1 : 0;
+
+          bundles.push({
+            id: `bundle-${bundles.length + 1}`,
+            stops: group,
+            totalCtn,
+            totalPallet,
+            allowedVehicles: commonAllowed,
+            travelOneWay,
+            maxDistOneWay,
+            totalRoundTripMin,
+            hasPriority
+          });
+        }
+
+        bundles.sort((a, b) => {
+          if (b.hasPriority !== a.hasPriority) return b.hasPriority - a.hasPriority;
+          return b.totalCtn - a.totalCtn;
+        });
+
+        // 3. Siapkan slot Driver & Shift (Shift 1: 300-900, Shift 2: 900-1440)
+        <!-- 3. Siapkan slot Driver & Shift (Shift 1: maks 3 ritase, Shift 2: maks 2 ritase) -->
+        const activeDrivers = masterDriver
+          .filter(d => String(d.status || '').toUpperCase() === 'ON' && (Number(d.maxTrip) || 0) > 0)
+          .map((d, idx) => {
+            const shiftNum = Number(d.shift) === 2 ? 2 : 1;
+            const defaultQuota = shiftNum === 1 ? 3 : 2;
+            const quotaLimit = Number.isFinite(Number(d.maxTrip)) && Number(d.maxTrip) > 0
+              ? Number(d.maxTrip)
+              : defaultQuota;
+            // Start awal 05:00 (300 mnt); driver tidak dibatasi jam kerja ketat, hanya kuota ritase & waktu paling optimal
+            const initialStart = 300;
+            return {
+              id: `drv-${idx}`,
+              nama: d.nama,
+              shift: shiftNum,
+              initialStart,
+              maxTrip: quotaLimit,
+              usedTrips: 0,
+              availableAt: initialStart
+            };
+          });
+
+        // Status 10 unit armada
+        const vehicleState = {};
+        VEHICLES.forEach(v => {
+          vehicleState[v] = {
+            plate: v,
+            availableAt: 300,
+            totalCtn: 0,
+            tripCount: 0,
+            firstStart: null,
+            lastEnd: null
+          };
+        });
+
+        // Antrean Loading Dock (maksimal numDocks mobil berbarengan)
+        const dockFreeAt = Array.from({ length: numDocks }, () => 300);
+
+        const scheduledBundles = [];
+        const overflowBundles = [];
+
+        // 4. Penjadwalan ke Dock, Armada & Driver berdasarkan kuota ritase & waktu paling optimal (selesai <= 24:00)
+        for (const b of bundles) {
+          let bestPlan = null;
+
+          for (const drv of activeDrivers) {
+            if (drv.usedTrips >= drv.maxTrip) continue;
+
+            for (const plate of b.allowedVehicles) {
+              const vState = vehicleState[plate];
+              if (!vState) continue;
+
+              // Tidak mengunci driver ke jam kerja kaku; pakai waktu paling cepat driver, mobil & dock siap
+              const minReadyTime = Math.max(drv.initialStart, drv.availableAt, vState.availableAt);
+
+              // Pilih dock yang paling cepat kosong
+              let chosenDock = 0;
+              let earliestDockReady = dockFreeAt[0];
+              for (let d = 1; d < dockFreeAt.length; d++) {
+                if (dockFreeAt[d] < earliestDockReady) {
+                  earliestDockReady = dockFreeAt[d];
+                  chosenDock = d;
+                }
+              }
+
+              const startLoading = Math.max(minReadyTime, earliestDockReady);
+              const etd = startLoading + loadingMin;
+              const etaReturnDc = etd + b.totalRoundTripMin;
+
+              // Wajib kembali ke DC sebelum 24:00 (1440) agar order tidak terpecah ke hari berikutnya
+              if (etaReturnDc > 1440) continue;
+
+              // Optimasi waktu paling awal selesai & pemerataan ritase antar driver/armada
+              const score = etaReturnDc + (vState.tripCount * 10) + (drv.usedTrips * 10);
+              if (!bestPlan || score < bestPlan.score) {
+                bestPlan = {
+                  driver: drv,
+                  plate,
+                  dockNo: chosenDock + 1,
+                  startLoading,
+                  etd,
+                  etaReturnDc,
+                  score
+                };
+              }
+            }
+          }
+
+          if (bestPlan) {
+            const { driver, plate, dockNo, startLoading, etd, etaReturnDc } = bestPlan;
+            dockFreeAt[dockNo - 1] = etd;
+            driver.availableAt = etaReturnDc;
+            driver.usedTrips += 1;
+
+            const vState = vehicleState[plate];
+            vState.availableAt = etaReturnDc;
+            vState.totalCtn += b.totalCtn;
+            vState.tripCount += 1;
+            if (vState.firstStart === null || startLoading < vState.firstStart) {
+              vState.firstStart = startLoading;
+            }
+            if (vState.lastEnd === null || etaReturnDc > vState.lastEnd) {
+              vState.lastEnd = etaReturnDc;
+            }
+
+            // Hitung estimasi waktu tiba & selesai unloading per toko dalam trip ini
+            let cursorMin = etd;
+            const enrichedStops = b.stops.map((st, idxStop) => {
+              const legTravel = idxStop === 0
+                ? st.waktu
+                : Math.max(15, Math.round(Math.abs(st.waktu - b.stops[idxStop - 1].waktu) * 0.65 + 15));
+              const etaStore = cursorMin + legTravel;
+              const finishUnload = etaStore + unloadingMin;
+              cursorMin = finishUnload;
+              return {
+                ...st,
+                etaStore,
+                finishUnload,
+                lateAfter21: etaStore > 1260 // 21:00 = 1260 menit
+              };
+            });
+
+            scheduledBundles.push({
+              ...b,
+              stops: enrichedStops,
+              driverName: driver.nama,
+              shift: driver.shift,
+              dockNo,
+              startLoading,
+              etd,
+              etaReturnDc,
+              nextEtd: null // diisi setelah semua trip disusun
+            });
+          } else {
+            overflowBundles.push({
+              ...b,
+              reason: 'Kuota ritase driver/armada penuh atau waktu kembali melebihi batas 24:00'
+            });
+          }
+        }
+
+        // 5. Aturan atomik: 1 orderan toko tidak boleh terbagi menjadi 2 hari
+        const storeTotalChunks = {};
+        rawChunks.forEach(ch => {
+          storeTotalChunks[ch.store] = (storeTotalChunks[ch.store] || 0) + 1;
+        });
+
+        const storeScheduledChunks = {};
+        scheduledBundles.forEach(sb => {
+          sb.stops.forEach(st => {
+            storeScheduledChunks[st.store] = (storeScheduledChunks[st.store] || 0) + 1;
+          });
+        });
+
+        const incompleteStores = new Set();
+        Object.keys(storeTotalChunks).forEach(storeName => {
+          if ((storeScheduledChunks[storeName] || 0) < storeTotalChunks[storeName]) {
+            incompleteStores.add(storeName);
+          }
+        });
+
+        const finalScheduled = [];
+        const finalUnassigned = [...blockedStores];
+
+        scheduledBundles.forEach(sb => {
+          const hasIncompleteStore = sb.stops.some(st => incompleteStores.has(st.store));
+          if (hasIncompleteStore) {
+            sb.stops.forEach(st => {
+              finalUnassigned.push({
+                store: st.store,
+                partLabel: st.totalParts > 1 ? `Bagian ${st.partIndex}/${st.totalParts}` : 'Full Order',
+                ctn: st.ctn,
+                jarak: st.jarak,
+                waktu: st.waktu,
+                reason: 'Ditarik penuh agar order toko tidak terpecah lintas hari (wajib selesai ≤ 24:00)'
+              });
+            });
+          } else {
+            finalScheduled.push(sb);
+          }
+        });
+
+        overflowBundles.forEach(ob => {
+          ob.stops.forEach(st => {
+            finalUnassigned.push({
+              store: st.store,
+              partLabel: st.totalParts > 1 ? `Bagian ${st.partIndex}/${st.totalParts}` : 'Full Order',
+              ctn: st.ctn,
+              jarak: st.jarak,
+              waktu: st.waktu,
+              reason: ob.reason
+            });
+          });
+        });
+
+        // 6. Urutkan trip final & hitung ETD Trip Selanjutnya per mobil
+        finalScheduled.sort((a, b) => {
+          if (a.startLoading !== b.startLoading) return a.startLoading - b.startLoading;
+          return a.dockNo - b.dockNo;
+        });
+
+        // Reset & hitung ulang statistik armada berdasarkan finalScheduled
+        const finalVehicleStats = {};
+        VEHICLES.forEach(v => {
+          finalVehicleStats[v] = { plate: v, tripCount: 0, totalCtn: 0, firstStart: null, lastEnd: null };
+        });
+
+        const tripsByPlate = {};
+        finalScheduled.forEach((trip, index) => {
+          trip.tripNo = index + 1;
+          if (!tripsByPlate[trip.plate]) tripsByPlate[trip.plate] = [];
+          tripsByPlate[trip.plate].push(trip);
+
+          if (!finalVehicleStats[trip.plate]) {
+            finalVehicleStats[trip.plate] = { plate: trip.plate, tripCount: 0, totalCtn: 0, firstStart: null, lastEnd: null };
+          }
+          const vs = finalVehicleStats[trip.plate];
+          vs.tripCount += 1;
+          vs.totalCtn += trip.totalCtn;
+          if (vs.firstStart === null || trip.startLoading < vs.firstStart) vs.firstStart = trip.startLoading;
+          if (vs.lastEnd === null || trip.etaReturnDc > vs.lastEnd) vs.lastEnd = trip.etaReturnDc;
+        });
+
+        Object.keys(tripsByPlate).forEach(plate => {
+          const list = tripsByPlate[plate];
+          for (let i = 0; i < list.length; i++) {
+            if (i + 1 < list.length) {
+              list[i].nextEtd = list[i + 1].etd;
+              list[i].nextStartLoading = list[i + 1].startLoading;
+            } else {
+              list[i].nextEtd = null;
+              list[i].nextStartLoading = null;
+            }
+          }
+        });
+
+        generatedTrips = finalScheduled;
+        unassignedChunks = finalUnassigned;
+        window.finalVehicleStats = finalVehicleStats;
+
+        saveStateToStorage();
+        renderAllViews();
+
+        if (showNotify) {
+          showToast(`Plan routing selesai dihitung: ${generatedTrips.length} trip terjadwal.`);
+        }
+      } catch (err) {
+        console.error('Error pada runAutoRouting:', err);
+        showToast('Terjadi kesalahan saat menghitung rute.', true);
+      }
+    }
+
+    // =========================================================================
+    // RENDER KPI, SUMMARY JAM 21:00 & SEMUA TAB
+    // =========================================================================
+    function renderAllViews() {
+      renderKpiCards();
+      renderStoreDeliverySummary();
+      renderUnassignedBanner();
+      renderDockTimeline();
+      renderRoutingView();
+      renderOrdersTable();
+      renderMasterTokoTable();
+      renderMasterDriverAndFleet();
+      renderUnassignedTable();
+      updateTabBadges();
+      if (typeof lucide !== 'undefined' && lucide.createIcons) {
+        lucide.createIcons();
+      }
+    }
+
+    function updateTabBadges() {
+      const bTrips = document.getElementById('badge-trips');
+      const bOrders = document.getElementById('badge-orders');
+      const bDrivers = document.getElementById('badge-drivers');
+      const bUnassigned = document.getElementById('badge-unassigned');
+
+      if (bTrips) bTrips.textContent = generatedTrips.length;
+      if (bOrders) bOrders.textContent = orders.length;
+      if (bDrivers) bDrivers.textContent = masterDriver.length;
+      if (bUnassigned) bUnassigned.textContent = unassignedChunks.length;
+    }
+
+    function renderKpiCards() {
+      const container = document.getElementById('kpi-container');
+      if (!container) return;
+
+      const totalOrderCtn = orders.reduce((s, o) => s + (Number(o.ctn) || 0), 0);
+      const scheduledCtn = generatedTrips.reduce((s, t) => s + t.totalCtn, 0);
+      const unassignedCtn = unassignedChunks.reduce((s, u) => s + (Number(u.ctn) || 0), 0);
+      const activeDriversCount = masterDriver.filter(d => String(d.status || '').toUpperCase() === 'ON').length;
+
+      let doneCount = 0;
+      generatedTrips.forEach(t => {
+        const st = tripStatuses[t.tripNo] || {};
+        if (st.kembali) doneCount += 1;
+      });
+
+      const lateStoreNames = new Set();
+      generatedTrips.forEach(t => {
+        t.stops.forEach(s => {
+          if (s.lateAfter21) lateStoreNames.add(s.store);
+        });
+      });
+
+      const cards = [
+        {
+          label: 'Total Order Harian',
+          value: `${totalOrderCtn.toLocaleString('id-ID')} CTN`,
+          sub: `${orders.length} baris order`,
+          icon: 'package',
+          bg: 'bg-indigo-50 text-indigo-600'
+        },
+        {
+          label: 'Terjadwal Hari Ini',
+          value: `${scheduledCtn.toLocaleString('id-ID')} CTN`,
+          sub: `${generatedTrips.length} trip aktif`,
+          icon: 'truck',
+          bg: 'bg-emerald-50 text-emerald-600'
+        },
+        {
+          label: 'Sisa Muatan',
+          value: `${unassignedCtn.toLocaleString('id-ID')} CTN`,
+          sub: `${unassignedChunks.length} item tertunda`,
+          icon: 'package-x',
+          bg: unassignedCtn > 0 ? 'bg-amber-50 text-amber-600' : 'bg-slate-100 text-slate-500'
+        },
+        {
+          label: 'Driver ON Duty',
+          value: `${activeDriversCount} / ${masterDriver.length}`,
+          sub: 'Shift 1 & Shift 2',
+          icon: 'users',
+          bg: 'bg-sky-50 text-sky-600'
+        },
+        {
+          label: 'Tiba > Jam 21:00',
+          value: `${lateStoreNames.size} Toko`,
+          sub: 'Lewat batas jam 21:00',
+          icon: 'clock-alert',
+          bg: lateStoreNames.size > 0 ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-600'
+        },
+        {
+          label: 'Trip Selesai (Kembali)',
+          value: `${doneCount} / ${generatedTrips.length}`,
+          sub: 'Klik Done di tiap trip',
+          icon: 'check-circle-2',
+          bg: 'bg-purple-50 text-purple-600'
+        }
+      ];
+
+      container.innerHTML = cards.map(c => `
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-2xs flex items-start justify-between gap-2">
+          <div>
+            <p class="text-[11px] font-semibold text-slate-500">${c.label}</p>
+            <p class="text-base sm:text-lg font-extrabold text-slate-900 mt-0.5 tabular-nums">${c.value}</p>
+            <p class="text-[11px] text-slate-400 mt-0.5">${c.sub}</p>
+          </div>
+          <span class="p-2 rounded-lg ${c.bg} shrink-0">
+            <i data-lucide="${c.icon}" class="w-4 h-4"></i>
+          </span>
+        </div>
+      `).join('');
+    }
+
+    function renderStoreDeliverySummary() {
+      const container = document.getElementById('store-delivery-summary');
+      if (!container) return;
+
+      const onTimeMap = new Map();
+      const lateMap = new Map();
+
+      generatedTrips.forEach(trip => {
+        trip.stops.forEach(st => {
+          const targetMap = st.lateAfter21 ? lateMap : onTimeMap;
+          const prev = targetMap.get(st.store) || {
+            store: st.store,
+            ctn: 0,
+            maxEta: 0,
+            trips: []
+          };
+          prev.ctn += st.ctn;
+          if (st.etaStore > prev.maxEta) prev.maxEta = st.etaStore;
+          if (!prev.trips.includes(trip.tripNo)) prev.trips.push(trip.tripNo);
+          targetMap.set(st.store, prev);
+        });
+      });
+
+      const onTimeList = Array.from(onTimeMap.values()).sort((a, b) => a.maxEta - b.maxEta);
+      const lateList = Array.from(lateMap.values()).sort((a, b) => b.maxEta - a.maxEta);
+
+      container.innerHTML = `
+        <div class="bg-white rounded-xl border border-emerald-200 p-4 shadow-2xs">
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <div class="flex items-center gap-2">
+              <span class="p-1.5 rounded-lg bg-emerald-100 text-emerald-700"><i data-lucide="check-circle" class="w-4 h-4"></i></span>
+              <div>
+                <h3 class="text-xs sm:text-sm font-extrabold text-emerald-950">Toko Berhasil Dikirim (Tiba ≤ Jam 21:00)</h3>
+                <p class="text-[11px] text-emerald-700">${onTimeList.length} toko estimasi tiba sebelum pukul 21:00</p>
+              </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold tabular-nums">${onTimeList.length} Toko</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1">
+            ${onTimeList.length === 0
+              ? '<span class="text-xs text-slate-400">Belum ada toko terjadwal ≤ 21:00.</span>'
+              : onTimeList.map(item => `
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-900">
+                  <span>${item.store}</span>
+                  <span class="text-emerald-700 font-bold tabular-nums">(${minutesToTimeStr(item.maxEta)} • ${item.ctn} CTN)</span>
+                </span>
+              `).join('')
+            }
+          </div>
+        </div>
+
+        <div class="bg-white rounded-xl border ${lateList.length > 0 ? 'border-rose-300' : 'border-slate-200'} p-4 shadow-2xs">
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <div class="flex items-center gap-2">
+              <span class="p-1.5 rounded-lg ${lateList.length > 0 ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-600'}"><i data-lucide="clock-alert" class="w-4 h-4"></i></span>
+              <div>
+                <h3 class="text-xs sm:text-sm font-extrabold ${lateList.length > 0 ? 'text-rose-950' : 'text-slate-900'}">Toko Melewati Batas Kiriman (Tiba &gt; Jam 21:00)</h3>
+                <p class="text-[11px] ${lateList.length > 0 ? 'text-rose-700' : 'text-slate-500'}">${lateList.length} toko estimasi tiba melewati pukul 21:00 (tetap selesai sebelum 24:00)</p>
+              </div>
+            </div>
+            <span class="px-2.5 py-1 rounded-full ${lateList.length > 0 ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-700'} text-xs font-extrabold tabular-nums">${lateList.length} Toko</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1">
+            ${lateList.length === 0
+              ? '<span class="text-xs text-emerald-700 font-medium">Tidak ada toko yang melewati jam 21:00.</span>'
+              : lateList.map(item => `
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-[11px] font-semibold text-rose-900">
+                  <span>${item.store}</span>
+                  <span class="text-rose-700 font-bold tabular-nums">(Tiba ${minutesToTimeStr(item.maxEta)} • Trip #${item.trips.join(',#')} • ${item.ctn} CTN)</span>
+                </span>
+              `).join('')
+            }
+          </div>
+        </div>
+      `;
+    }
+
+    function renderUnassignedBanner() {
+      const banner = document.getElementById('unassigned-banner');
+      if (!banner) return;
+      if (unassignedChunks.length === 0) {
+        banner.classList.add('hidden');
+        return;
+      }
+      banner.classList.remove('hidden');
+      const ctnSum = unassignedChunks.reduce((s, u) => s + (Number(u.ctn) || 0), 0);
+      document.getElementById('unassigned-banner-title').textContent =
+        `Terdapat ${unassignedChunks.length} item muatan (${ctnSum.toLocaleString('id-ID')} CTN) belum terjadwal hari ini!`;
+      document.getElementById('unassigned-banner-desc').textContent =
+        'Periksa tab Sisa Muatan untuk melihat detail toko (termasuk proteksi agar order toko tidak terpecah lintas hari).';
+    }
+
+    function renderDockTimeline() {
+      const container = document.getElementById('dock-timeline-container');
+      if (!container) return;
+      const numDocks = Math.max(1, Math.min(10, Number(document.getElementById('param-docks')?.value) || 3));
+
+      const dockHtml = Array.from({ length: numDocks }, (_, idx) => {
+        const dockNum = idx + 1;
+        const dockTrips = generatedTrips.filter(t => t.dockNo === dockNum);
+        return `
+          <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+            <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+              <span class="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-indigo-600"></span> Loading Dock ${dockNum}
+              </span>
+              <span class="text-[11px] font-bold text-slate-500 tabular-nums">${dockTrips.length} Slot Loading</span>
+            </div>
+            <div class="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+              ${dockTrips.length === 0
+                ? '<p class="text-[11px] text-slate-400 italic py-2">Belum ada jadwal di dock ini.</p>'
+                : dockTrips.map(t => `
+                  <div class="bg-white rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="font-bold text-slate-900 truncate">Trip #${t.tripNo} • ${t.plate}</div>
+                      <div class="text-slate-500 truncate">${t.stops.map(s => s.store).join(', ')} (${t.totalCtn} CTN)</div>
+                    </div>
+                    <div class="text-right shrink-0 tabular-nums">
+                      <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${t.shift === 1 ? 'bg-blue-100 text-blue-800' : 'bg-purple-100 text-purple-800'}">S${t.shift}</span>
+                      <div class="font-bold text-indigo-700 mt-0.5">${minutesToTimeStr(t.startLoading)}–${minutesToTimeStr(t.etd)}</div>
+                    </div>
+                  </div>
+                `).join('')
+              }
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.innerHTML = dockHtml;
+    }
+
+    function toggleTripStep(tripNo, stepKey) {
+      if (!tripStatuses[tripNo]) {
+        tripStatuses[tripNo] = { loading: false, jalan: false, kembali: false };
+      }
+      tripStatuses[tripNo][stepKey] = !tripStatuses[tripNo][stepKey];
+
+      // Otomatis menandai tahap sebelumnya jika melompat ke tahap lanjut
+      if (stepKey === 'jalan' && tripStatuses[tripNo].jalan) {
+        tripStatuses[tripNo].loading = true;
+      }
+      if (stepKey === 'kembali' && tripStatuses[tripNo].kembali) {
+        tripStatuses[tripNo].loading = true;
+        tripStatuses[tripNo].jalan = true;
+      }
+
+      saveStateToStorage();
+      renderKpiCards();
+      renderRoutingView();
+      if (typeof lucide !== 'undefined' && lucide.createIcons) {
+        lucide.createIcons();
+      }
+      showToast(`Status Trip #${tripNo} diperbarui.`);
+    }
+
+    function renderTripStatusButtons(tripNo) {
+      const st = tripStatuses[tripNo] || { loading: false, jalan: false, kembali: false };
+      const btnClass = (active, activeStyle) =>
+        `px-2 py-1 rounded-md text-[10px] font-bold border transition cursor-pointer inline-flex items-center gap-1 ${
+          active ? activeStyle : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50'
+        }`;
+
+      return `
+        <div class="flex flex-col gap-1">
+          <button onclick="toggleTripStep(${tripNo}, 'loading')" class="${btnClass(st.loading, 'bg-amber-100 text-amber-900 border-amber-300')}">
+            <span>${st.loading ? '✓' : '○'}</span><span>Mobil Muat</span>
+          </button>
+          <button onclick="toggleTripStep(${tripNo}, 'jalan')" class="${btnClass(st.jalan, 'bg-sky-100 text-sky-900 border-sky-300')}">
+            <span>${st.jalan ? '✓' : '○'}</span><span>Driver Jalan</span>
+          </button>
+          <button onclick="toggleTripStep(${tripNo}, 'kembali')" class="${btnClass(st.kembali, 'bg-emerald-100 text-emerald-900 border-emerald-300')}">
+            <span>${st.kembali ? '✓' : '○'}</span><span>Driver Kembali</span>
+          </button>
+        </div>
+      `;
+    }
+
+    function populateVehicleFilterOptions() {
+      const sel = document.getElementById('filter-vehicle');
+      if (!sel || sel.options.length > 1) return;
+      VEHICLES.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v;
+        opt.textContent = v;
+        sel.appendChild(opt);
+      });
+    }
+
+    function getFilteredTrips() {
+      populateVehicleFilterOptions();
+      const q = (document.getElementById('filter-search')?.value || '').trim().toLowerCase();
+      const shiftVal = document.getElementById('filter-shift')?.value || 'ALL';
+      const dockVal = document.getElementById('filter-dock')?.value || 'ALL';
+      const vehVal = document.getElementById('filter-vehicle')?.value || 'ALL';
+
+      return generatedTrips.filter(t => {
+        if (shiftVal !== 'ALL' && String(t.shift) !== shiftVal) return false;
+        if (dockVal !== 'ALL' && String(t.dockNo) !== dockVal) return false;
+        if (vehVal !== 'ALL' && t.plate !== vehVal) return false;
+        if (q) {
+          const matchPlate = t.plate.toLowerCase().includes(q);
+          const matchDriver = t.driverName.toLowerCase().includes(q);
+          const matchStore = t.stops.some(s => s.store.toLowerCase().includes(q));
+          if (!matchPlate && !matchDriver && !matchStore) return false;
+        }
+        return true;
+      });
+    }
+
+    function setRoutingViewMode(mode) {
+      currentRoutingView = mode;
+      const btnTable = document.getElementById('btn-view-table');
+      const btnCards = document.getElementById('btn-view-cards');
+      const wrapTable = document.getElementById('routing-table-wrapper');
+      const wrapCards = document.getElementById('routing-cards-wrapper');
+
+      if (mode === 'table') {
+        btnTable.className = 'px-3 py-1 rounded-md text-xs font-bold bg-white text-slate-900 shadow-2xs flex items-center gap-1.5 cursor-pointer';
+        btnCards.className = 'px-3 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1.5 cursor-pointer';
+        wrapTable.classList.remove('hidden');
+        wrapCards.classList.add('hidden');
+      } else {
+        btnCards.className = 'px-3 py-1 rounded-md text-xs font-bold bg-white text-slate-900 shadow-2xs flex items-center gap-1.5 cursor-pointer';
+        btnTable.className = 'px-3 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1.5 cursor-pointer';
+        wrapTable.classList.add('hidden');
+        wrapCards.classList.remove('hidden');
+      }
+      renderRoutingView();
+    }
+
+    function renderRoutingView() {
+      const filtered = getFilteredTrips();
+      const tbody = document.getElementById('routing-tbody');
+      const cardsWrap = document.getElementById('routing-cards-wrapper');
+
+      if (tbody) {
+        if (filtered.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="12" class="py-8 text-center text-slate-400 text-xs">Tidak ada jadwal trip sesuai filter.</td></tr>`;
+        } else {
+          tbody.innerHTML = filtered.map(t => {
+            const stopsHtml = t.stops.map((st, idx) => `
+              <div class="flex items-center justify-between gap-2 py-1 ${idx > 0 ? 'border-t border-slate-100' : ''}">
+                <div>
+                  <span class="font-bold text-slate-900">${st.store}</span>
+                  ${st.totalParts > 1 ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 ml-1">${st.partIndex}/${st.totalParts}</span>` : ''}
+                  ${st.prioritas === 1 ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold ml-1">PRIO 1</span>` : ''}
+                  <span class="text-[11px] text-slate-500 ml-1 tabular-nums">(${st.ctn} CTN)</span>
+                </div>
+                <div class="text-right tabular-nums shrink-0">
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${st.lateAfter21 ? 'bg-rose-100 text-rose-800 border border-rose-200' : 'bg-emerald-50 text-emerald-800'}">
+                    Tiba ${minutesToTimeStr(st.etaStore)}
+                  </span>
+                  <div class="text-[10px] text-slate-400">Selesai ${minutesToTimeStr(st.finishUnload)}</div>
+                </div>
+              </div>
+            `).join('');
+
+            const mapsLinks = t.stops.map(s =>
+              `<a href="${s.tujuanUrl}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-100 hover:bg-indigo-100 text-indigo-700 text-[10px] font-bold" title="Buka Maps ${s.store}">
+                <i data-lucide="map-pin" class="w-3 h-3"></i>${s.store.slice(0, 8)}
+              </a>`
+            ).join('');
+
+            return `
+              <tr class="hover:bg-slate-50/90 align-top">
+                <td class="py-3 px-3 tabular-nums whitespace-nowrap">
+                  <div class="font-extrabold text-slate-900">Trip #${t.tripNo}</div>
+                  <span class="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-bold ${t.shift === 1 ? 'bg-blue-100 text-blue-800' : 'bg-purple-100 text-purple-800'}">
+                    Shift ${t.shift}
+                  </span>
+                </td>
+                <td class="py-3 px-3 tabular-nums whitespace-nowrap">
+                  <span class="px-2 py-1 rounded-md bg-indigo-50 text-indigo-800 font-bold text-[11px]">Dock ${t.dockNo}</span>
+                </td>
+                <td class="py-3 px-3 whitespace-nowrap">
+                  <div class="font-bold text-slate-900">${t.plate}</div>
+                  <div class="text-slate-600 text-[11px] mt-0.5">${t.driverName}</div>
+                </td>
+                <td class="py-3 px-3 min-w-[230px]">${stopsHtml}</td>
+                <td class="py-3 px-3 tabular-nums whitespace-nowrap">
+                  <div class="font-extrabold text-slate-900">${t.totalCtn} CTN</div>
+                  <div class="text-[11px] text-slate-500">${t.totalPallet} Pallet</div>
+                </td>
+                <td class="py-3 px-3 tabular-nums whitespace-nowrap font-bold text-indigo-700 bg-indigo-50/30">${minutesToTimeStr(t.startLoading)}</td>
+                <td class="py-3 px-3 tabular-nums whitespace-nowrap font-extrabold text-emerald-700 bg-emerald-50/30">${minutesToTimeStr(t.etd)}</td>
+                <td class="py-3 px-3 tabular-nums whitespace-nowrap text-slate-600">
+                  <div class="font-semibold">${t.totalRoundTripMin} mnt</div>
+                  <div class="text-[10px] text-slate-400">~${t.maxDistOneWay * 2} KM PP</div>
+                </td>
+                <td class="py-3 px-3 tabular-nums whitespace-nowrap font-bold text-amber-800 bg-amber-50/30">${minutesToTimeStr(t.etaReturnDc)}</td>
+                <td class="py-3 px-3 tabular-nums whitespace-nowrap bg-sky-50/30">
+                  ${t.nextEtd !== null
+                    ? `<div class="font-extrabold text-sky-800">${minutesToTimeStr(t.nextEtd)}</div><div class="text-[10px] text-slate-500">Muat ${minutesToTimeStr(t.nextStartLoading)}</div>`
+                    : `<span class="text-[11px] font-semibold text-slate-400">Selesai / Shift Habis</span>`
+                  }
+                </td>
+                <td class="py-3 px-3 bg-emerald-50/20">${renderTripStatusButtons(t.tripNo)}</td>
+                <td class="py-3 px-3 text-center">
+                  <div class="flex flex-col items-center gap-1">${mapsLinks}</div>
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
+      }
+
+      if (cardsWrap) {
+        if (filtered.length === 0) {
+          cardsWrap.innerHTML = `<div class="col-span-full py-8 text-center text-slate-400 text-xs bg-white rounded-xl border border-slate-200">Tidak ada kartu trip sesuai filter.</div>`;
+        } else {
+          cardsWrap.innerHTML = filtered.map(t => `
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs space-y-3">
+              <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                <div>
+                  <span class="text-xs font-extrabold text-indigo-700">TRIP #${t.tripNo}</span>
+                  <span class="ml-1.5 px-2 py-0.5 rounded text-[10px] font-bold ${t.shift === 1 ? 'bg-blue-100 text-blue-800' : 'bg-purple-100 text-purple-800'}">Shift ${t.shift}</span>
+                  <span class="ml-1 px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700">Dock ${t.dockNo}</span>
+                </div>
+                <div class="text-right tabular-nums">
+                  <span class="text-xs font-extrabold text-slate-900">${t.totalCtn} CTN</span>
+                  <span class="text-[11px] text-slate-500">(${t.totalPallet} Plt)</span>
+                </div>
+              </div>
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-bold text-slate-900">${t.plate}</span>
+                <span class="text-slate-600">${t.driverName}</span>
+              </div>
+              <div class="bg-slate-50 rounded-lg p-2.5 space-y-1.5 text-xs">
+                ${t.stops.map(s => `
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-semibold text-slate-800">${s.store} (${s.ctn} CTN)</span>
+                    <span class="px-1.5 py-0.5 rounded text-[10px] font-bold tabular-nums ${s.lateAfter21 ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}">
+                      Tiba ${minutesToTimeStr(s.etaStore)}
+                    </span>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center bg-slate-50 rounded-lg p-2 tabular-nums">
+                <div>
+                  <div class="text-[10px] text-slate-400">Start Muat</div>
+                  <div class="text-xs font-bold text-indigo-700">${minutesToTimeStr(t.startLoading)}</div>
+                </div>
+                <div>
+                  <div class="text-[10px] text-slate-400">ETD</div>
+                  <div class="text-xs font-extrabold text-emerald-700">${minutesToTimeStr(t.etd)}</div>
+                </div>
+                <div>
+                  <div class="text-[10px] text-slate-400">Kembali DC</div>
+                  <div class="text-xs font-bold text-amber-800">${minutesToTimeStr(t.etaReturnDc)}</div>
+                </div>
+                <div>
+                  <div class="text-[10px] text-slate-400">Next ETD</div>
+                  <div class="text-xs font-bold text-sky-800">${t.nextEtd !== null ? minutesToTimeStr(t.nextEtd) : '-'}</div>
+                </div>
+              </div>
+              <div class="pt-1 border-t border-slate-100 flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold text-slate-500">Update Live:</span>
+                <div class="flex flex-wrap gap-1">${renderTripStatusButtons(t.tripNo)}</div>
+              </div>
+            </div>
+          `).join('');
+        }
+      }
+
+      if (typeof lucide !== 'undefined' && lucide.createIcons) {
+        lucide.createIcons();
+      }
+    }
+
+    // =========================================================================
+    // RENDER TAB 2: EDIT ORDER HARIAN
+    // =========================================================================
+    function renderOrdersTable() {
+      const tbody = document.getElementById('orders-tbody');
+      if (!tbody) return;
+      const q = (document.getElementById('order-search')?.value || '').trim().toLowerCase();
+      const maxCtn = Math.max(1, Number(document.getElementById('param-max-ctn')?.value) || 350);
+
+      const rows = orders
+        .map((ord, idx) => ({ ord, idx }))
+        .filter(({ ord }) => !q || String(ord.nama || '').toLowerCase().includes(q));
+
+      tbody.innerHTML = rows.map(({ ord, idx }) => {
+        const meta = getStoreMaster(ord.nama);
+        const jarak = meta ? meta.jarak : '-';
+        const waktu = meta ? meta.waktu : '-';
+        const ctnVal = Math.max(0, Number(ord.ctn) || 0);
+        const estPallet = Math.max(1, Math.ceil(ctnVal / 35));
+        const estTrips = Math.max(1, Math.ceil(ctnVal / maxCtn));
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3 text-slate-400 tabular-nums">${idx + 1}</td>
+            <td class="py-2.5 px-3 font-bold text-slate-900">${ord.nama}</td>
+            <td class="py-2.5 px-3 tabular-nums text-slate-600">${jarak} KM</td>
+            <td class="py-2.5 px-3 tabular-nums text-slate-600">${waktu} mnt</td>
+            <td class="py-2.5 px-3">
+              <select onchange="updateOrderPriority(${idx}, this.value)" class="border border-slate-300 rounded px-2 py-1 text-xs font-semibold bg-white">
+                <option value="0" ${Number(ord.prioritas) !== 1 ? 'selected' : ''}>Normal (0)</option>
+                <option value="1" ${Number(ord.prioritas) === 1 ? 'selected' : ''}>Prioritas 1</option>
+              </select>
+            </td>
+            <td class="py-2.5 px-3">
+              <input type="number" min="0" value="${ctnVal}" onchange="updateOrderCtn(${idx}, this.value)" class="w-24 border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-extrabold tabular-nums focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+            </td>
+            <td class="py-2.5 px-3 tabular-nums font-semibold text-slate-700">${estPallet} Plt</td>
+            <td class="py-2.5 px-3 tabular-nums">
+              <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-bold text-[11px]">${estTrips} Trip</span>
+            </td>
+            <td class="py-2.5 px-3 text-center">
+              <button onclick="deleteOrderRow(${idx})" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer" title="Hapus order">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function updateOrderCtn(idx, newVal) {
+      if (!orders[idx]) return;
+      orders[idx].ctn = Math.max(0, Number(newVal) || 0);
+      runAutoRouting(true);
+    }
+
+    function updateOrderPriority(idx, newPrio) {
+      if (!orders[idx]) return;
+      orders[idx].prioritas = Number(newPrio) === 1 ? 1 : 0;
+      runAutoRouting(true);
+    }
+
+    function deleteOrderRow(idx) {
+      orders.splice(idx, 1);
+      runAutoRouting(true);
+    }
+
+    function openAddOrderModal() {
+      const sel = document.getElementById('modal-store-select');
+      if (sel) {
+        sel.innerHTML = masterToko.map(t => `<option value="${t.nama}">${t.nama} (${t.jarak} KM / ${t.waktu} mnt)</option>`).join('');
+      }
+      const modal = document.getElementById('add-order-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeAddOrderModal() {
+      const modal = document.getElementById('add-order-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function confirmAddOrder() {
+      const storeName = document.getElementById('modal-store-select')?.value;
+      const ctn = Math.max(1, Number(document.getElementById('modal-store-ctn')?.value) || 100);
+      const prio = Number(document.getElementById('modal-store-prio')?.value) === 1 ? 1 : 0;
+      if (!storeName) return;
+
+      orders.push({ nama: storeName, ctn, prioritas: prio });
+      closeAddOrderModal();
+      runAutoRouting(true);
+    }
+
+    // =========================================================================
+    // RENDER TAB 3: MASTER TOKO & KELAYAKAN ARMADA (1 / 0)
+    // =========================================================================
+    function renderMasterTokoTable() {
+      const tbody = document.getElementById('toko-tbody');
+      if (!tbody) return;
+      const q = (document.getElementById('toko-search')?.value || '').trim().toLowerCase();
+
+      const filtered = masterToko
+        .map((t, idx) => ({ t, idx }))
+        .filter(({ t }) => !q || String(t.nama || '').toLowerCase().includes(q));
+
+      tbody.innerHTML = filtered.map(({ t, idx }) => {
+        const vehCells = VEHICLES.map((_, vIdx) => {
+          const val = Number(t.allowed?.[vIdx]) === 1 ? 1 : 0;
+          return `
+            <td class="py-2 px-1.5 text-center">
+              <button onclick="toggleStoreVehicle(${idx}, ${vIdx})" class="w-7 h-7 rounded-md font-extrabold text-xs tabular-nums border transition cursor-pointer ${
+                val === 1
+                  ? 'bg-emerald-100 text-emerald-800 border-emerald-300 hover:bg-emerald-200'
+                  : 'bg-rose-100 text-rose-800 border-rose-300 hover:bg-rose-200'
+              }">${val}</button>
+            </td>
+          `;
+        }).join('');
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2 px-3 font-bold text-slate-900 sticky left-0 bg-white z-10 border-r border-slate-100">${t.nama}</td>
+            <td class="py-2 px-2 text-center tabular-nums text-slate-600">${t.jarak}</td>
+            <td class="py-2 px-2 text-center tabular-nums text-slate-600">${t.waktu}</td>
+            <td class="py-2 px-2 text-center font-bold">${Number(t.prioritas) === 1 ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px]">1</span>' : '<span class="text-slate-400">0</span>'}</td>
+            ${vehCells}
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function toggleStoreVehicle(storeIdx, vehIdx) {
+      if (!masterToko[storeIdx]) return;
+      if (!Array.isArray(masterToko[storeIdx].allowed)) {
+        masterToko[storeIdx].allowed = [1,1,1,1,1,1,1,1,1,1];
+      }
+      const current = Number(masterToko[storeIdx].allowed[vehIdx]) === 1 ? 1 : 0;
+      masterToko[storeIdx].allowed[vehIdx] = current === 1 ? 0 : 1;
+      runAutoRouting(true);
+    }
+
+    // =========================================================================
+    // RENDER TAB 4: MASTER DRIVER & UTILISASI ARMADA
+    // =========================================================================
+    function renderMasterDriverAndFleet() {
+      const drvTbody = document.getElementById('driver-tbody');
+      if (drvTbody) {
+        drvTbody.innerHTML = masterDriver.map((d, idx) => {
+          const shiftNum = Number(d.shift) === 2 ? 2 : 1;
+          const jamKerja = shiftNum === 1 ? 'Maks 3 Ritase (Optimal)' : 'Maks 2 Ritase (Optimal)';
+          const statusVal = String(d.status || 'ON').toUpperCase();
+
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2 px-3 text-slate-400 tabular-nums">${idx + 1}</td>
+              <td class="py-2 px-3">
+                <input type="text" value="${String(d.nama || '').replace(/"/g, '&quot;')}" onchange="updateDriverName(${idx}, this.value)" class="w-full border border-slate-200 hover:border-slate-300 focus:border-indigo-500 rounded-md px-2 py-1 text-xs font-bold text-slate-900 focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+              </td>
+              <td class="py-2 px-3">
+                <select onchange="updateDriverShift(${idx}, this.value)" class="border border-slate-300 rounded-md px-2 py-1 text-xs font-semibold bg-white">
+                  <option value="1" ${shiftNum === 1 ? 'selected' : ''}>Shift 1</option>
+                  <option value="2" ${shiftNum === 2 ? 'selected' : ''}>Shift 2</option>
+                </select>
+              </td>
+              <td class="py-2 px-3 text-slate-600 tabular-nums whitespace-nowrap">${jamKerja}</td>
+              <td class="py-2 px-3 text-center">
+                <input type="number" min="0" max="10" value="${Number(d.maxTrip) || 0}" onchange="updateDriverMaxTrip(${idx}, this.value)" class="w-14 text-center border border-slate-300 rounded-md px-1.5 py-1 text-xs font-bold tabular-nums focus:ring-2 focus:ring-indigo-500 focus:outline-none" />
+              </td>
+              <td class="py-2 px-3 text-center">
+                <select onchange="updateDriverStatus(${idx}, this.value)" class="border rounded-md px-2 py-1 text-xs font-bold cursor-pointer ${
+                  statusVal === 'ON'
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                    : 'bg-rose-50 text-rose-800 border-rose-300'
+                }">
+                  <option value="ON" ${statusVal === 'ON' ? 'selected' : ''}>ON</option>
+                  <option value="OFF" ${statusVal === 'OFF' ? 'selected' : ''}>OFF</option>
+                  <option value="IZIN" ${statusVal === 'IZIN' ? 'selected' : ''}>IZIN</option>
+                </select>
+              </td>
+              <td class="py-2 px-3 text-center">
+                <button onclick="deleteDriverRow(${idx})" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer" title="Hapus driver">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      const fleetTbody = document.getElementById('fleet-summary-tbody');
+      if (fleetTbody) {
+        const stats = window.finalVehicleStats || {};
+        fleetTbody.innerHTML = VEHICLES.map(plate => {
+          const vs = stats[plate] || { tripCount: 0, totalCtn: 0, firstStart: null, lastEnd: null };
+          const windowStr = (vs.firstStart !== null && vs.lastEnd !== null)
+            ? `${minutesToTimeStr(vs.firstStart)} – ${minutesToTimeStr(vs.lastEnd)}`
+            : 'Idle / Belum dipakai';
+
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2.5 px-3 font-extrabold text-slate-900 whitespace-nowrap">${plate}</td>
+              <td class="py-2.5 px-3 text-center tabular-nums font-bold text-indigo-700">${vs.tripCount} Trip</td>
+              <td class="py-2.5 px-3 text-right tabular-nums font-extrabold text-slate-900">${vs.totalCtn.toLocaleString('id-ID')} CTN</td>
+              <td class="py-2.5 px-3 tabular-nums text-slate-600 text-[11px]">${windowStr}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    function updateDriverName(idx, val) {
+      if (!masterDriver[idx]) return;
+      masterDriver[idx].nama = String(val || '').trim() || `Driver ${idx + 1}`;
+      runAutoRouting(true);
+    }
+
+    function updateDriverShift(idx, val) {
+      if (!masterDriver[idx]) return;
+      masterDriver[idx].shift = Number(val) === 2 ? 2 : 1;
+      runAutoRouting(true);
+    }
+
+    function updateDriverMaxTrip(idx, val) {
+      if (!masterDriver[idx]) return;
+      masterDriver[idx].maxTrip = Math.max(0, Number(val) || 0);
+      runAutoRouting(true);
+    }
+
+    function updateDriverStatus(idx, val) {
+      if (!masterDriver[idx]) return;
+      masterDriver[idx].status = String(val || 'ON').toUpperCase();
+      runAutoRouting(true);
+    }
+
+    function addNewDriver() {
+      masterDriver.push({
+        nama: `Driver Baru ${masterDriver.length + 1}`,
+        shift: 1,
+        status: 'ON',
+        maxTrip: 3
+      });
+      runAutoRouting(true);
+    }
+
+    function deleteDriverRow(idx) {
+      masterDriver.splice(idx, 1);
+      runAutoRouting(true);
+    }
+
+    // =========================================================================
+    // RENDER TAB 5: SISA MUATAN
+    // =========================================================================
+    function renderUnassignedTable() {
+      const tbody = document.getElementById('unassigned-tbody');
+      if (!tbody) return;
+      if (unassignedChunks.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-emerald-700 font-semibold text-xs">Semua order berhasil dijadwalkan sebelum jam 24:00 tanpa sisa muatan!</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = unassignedChunks.map((u, idx) => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-3 text-slate-400 tabular-nums">${idx + 1}</td>
+          <td class="py-2.5 px-3 font-bold text-slate-900">${u.store}</td>
+          <td class="py-2.5 px-3 text-slate-600">${u.partLabel || '-'}</td>
+          <td class="py-2.5 px-3 font-extrabold text-rose-700 tabular-nums">${Number(u.ctn || 0).toLocaleString('id-ID')} CTN</td>
+          <td class="py-2.5 px-3 text-slate-600 tabular-nums">${u.jarak} KM / ${u.waktu} mnt</td>
+          <td class="py-2.5 px-3 text-amber-800 font-medium">${u.reason}</td>
+        </tr>
+      `).join('');
+    }
+
+    // =========================================================================
+    // TAB SWITCHING, UPLOAD EXCEL & EXPORT EXCEL
+    // =========================================================================
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-panel').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.className = 'tab-btn px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-slate-600 hover:text-slate-900 flex items-center gap-2 whitespace-nowrap cursor-pointer';
+      });
+
+      const activePanel = document.getElementById(`tab-panel-${tabName}`);
+      const activeBtn = document.getElementById(`tab-btn-${tabName}`);
+      if (activePanel) activePanel.classList.remove('hidden');
+      if (activeBtn) {
+        activeBtn.className = 'tab-btn px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 border-indigo-600 text-indigo-600 flex items-center gap-2 whitespace-nowrap cursor-pointer';
+      }
+      if (typeof lucide !== 'undefined' && lucide.createIcons) {
+        lucide.createIcons();
+      }
+    }
+
+    function handleExcelUpload(event) {
+      const file = event.target.files?.[0];
+      if (!file || typeof XLSX === 'undefined') return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const wb = XLSX.read(data, { type: 'array' });
+
+          if (wb.Sheets['MASTER TOKO']) {
+            const rawToko = XLSX.utils.sheet_to_json(wb.Sheets['MASTER TOKO'], { header: 1 });
+            const parsedToko = [];
+            for (let r = 2; r < rawToko.length; r++) {
+              const row = rawToko[r];
+              if (!row || !row[0]) continue;
+              const allowed = VEHICLES.map((_, vIdx) => (Number(row[6 + vIdx]) === 1 ? 1 : 0));
+              parsedToko.push({
+                nama: String(row[0]).trim(),
+                asalUrl: String(row[1] || ORIGIN_URL).trim(),
+                tujuanUrl: String(row[2] || ORIGIN_URL).trim(),
+                jarak: Number(row[3]) || 15,
+                waktu: Number(row[4]) || 45,
+                prioritas: Number(row[5]) === 1 ? 1 : 0,
+                allowed
+              });
+            }
+            if (parsedToko.length > 0) masterToko = parsedToko;
+          }
+
+          if (wb.Sheets['MASTER DRIVER']) {
+            const rawDrv = XLSX.utils.sheet_to_json(wb.Sheets['MASTER DRIVER'], { header: 1 });
+            const parsedDrv = [];
+            for (let r = 2; r < rawDrv.length; r++) {
+              const row = rawDrv[r];
+              if (!row || !row[0]) continue;
+              parsedDrv.push({
+                nama: String(row[0]).trim(),
+                shift: Number(row[1]) === 2 ? 2 : 1,
+                status: String(row[2] || 'ON').trim().toUpperCase(),
+                maxTrip: Number(row[3]) || 2
+              });
+            }
+            if (parsedDrv.length > 0) masterDriver = parsedDrv;
+          }
+
+          if (wb.Sheets['DATA ORDER']) {
+            const rawOrd = XLSX.utils.sheet_to_json(wb.Sheets['DATA ORDER'], { defval: '' });
+            const parsedOrd = rawOrd
+              .filter(r => r.Store || r.store)
+              .map(r => ({
+                nama: String(r.Store || r.store).trim(),
+                ctn: Number(r['QTY CTN'] || r.ctn || 0) || 0,
+                prioritas: Number(r.PRIORITAS || r.prioritas) === 1 ? 1 : 0
+              }));
+            if (parsedOrd.length > 0) orders = parsedOrd;
+          }
+
+          runAutoRouting(true);
+          showToast(`File ${file.name} berhasil dimuat!`);
+        } catch (err) {
+          console.error('Error upload Excel:', err);
+          showToast('Gagal membaca file Excel. Pastikan format sesuai template.', true);
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function exportRoutingExcel() {
+      if (typeof XLSX === 'undefined') {
+        showToast('Library Excel belum siap.', true);
+        return;
+      }
+      const dispatchDate = document.getElementById('dispatch-date')?.value || '2026-12-04';
+      const rows = generatedTrips.map(t => {
+        const st = tripStatuses[t.tripNo] || {};
+        const statusStr = [
+          st.loading ? 'Muat: DONE' : 'Muat: -',
+          st.jalan ? 'Jalan: DONE' : 'Jalan: -',
+          st.kembali ? 'Kembali: DONE' : 'Kembali: -'
+        ].join(' | ');
+
+        return {
+          'Tanggal': dispatchDate,
+          'Trip No': t.tripNo,
+          'Shift': `Shift ${t.shift}`,
+          'Dock': `Dock ${t.dockNo}`,
+          'Armada': t.plate,
+          'Driver': t.driverName,
+          'Rute Toko': t.stops.map(s => `${s.store} (${s.ctn} CTN, Tiba ${minutesToTimeStr(s.etaStore)})`).join(' -> '),
+          'Total CTN': t.totalCtn,
+          'Est. Pallet': t.totalPallet,
+          'Start Loading': minutesToTimeStr(t.startLoading),
+          'ETD': minutesToTimeStr(t.etd),
+          'Durasi PP (Mnt)': t.totalRoundTripMin,
+          'ETA Kembali DC': minutesToTimeStr(t.etaReturnDc),
+          'ETD Selanjutnya': t.nextEtd !== null ? minutesToTimeStr(t.nextEtd) : 'Selesai',
+          'Batas 21:00': t.stops.some(s => s.lateAfter21) ? 'ADA > 21:00' : 'OK <= 21:00',
+          'Status Operasional': statusStr
+        };
+      });
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(rows);
+      XLSX.utils.book_append_sheet(wb, ws, 'PLAN ROUTING');
+      XLSX.writeFile(wb, `Plan_Routing_${dispatchDate}.xlsx`);
+      showToast('File Excel plan routing berhasil diunduh.');
+    }
+
+    // =========================================================================
+    // INISIALISASI AWAL
+    // =========================================================================
+    loadInitialState();
+    runAutoRouting(false);
+  </script>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const clientSessionId = 'client-' + Math.random().toString(36).slice(2, 10);
+
+    function resolveRuntimeCloudConfig() {
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        return {
+          firebaseConfig: typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config,
+          appId: typeof __app_id !== 'undefined' ? __app_id : 'default-app-id',
+          authToken: typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null
+        };
+      }
+      if (typeof window !== 'undefined' && window.__ROUTING_CLOUD_CONFIG__ && window.__ROUTING_CLOUD_CONFIG__.firebaseConfig) {
+        return {
+          firebaseConfig: window.__ROUTING_CLOUD_CONFIG__.firebaseConfig,
+          appId: window.__ROUTING_CLOUD_CONFIG__.appId || 'delivery-control-tower-prod',
+          authToken: window.__ROUTING_CLOUD_CONFIG__.authToken || null
+        };
+      }
+      return null;
+    }
+
+    async function initCloudSync() {
+      try {
+        const runtimeCfg = resolveRuntimeCloudConfig();
+        if (!runtimeCfg) {
+          if (typeof updateSyncBadge === 'function') {
+            updateSyncBadge('offline', 'Mode Lokal');
+          }
+          return;
+        }
+
+        const { firebaseConfig, appId, authToken } = runtimeCfg;
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        if (authToken) {
+          await signInWithCustomToken(auth, authToken);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        const user = auth.currentUser;
+        if (!user) {
+          if (typeof updateSyncBadge === 'function') {
+            updateSyncBadge('offline', 'Mode Lokal');
+          }
+          return;
+        }
+
+        const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'routing_state', 'active_plan');
+
+        window.cloudSyncHandlers = {
+          pushState: async (stateObj) => {
+            try {
+              await setDoc(docRef, {
+                stateJson: JSON.stringify(stateObj),
+                updatedBy: clientSessionId,
+                updatedAt: new Date().toISOString()
+              }, { merge: true });
+              if (typeof updateSyncBadge === 'function') {
+                updateSyncBadge('online', 'Live Sync Aktif');
+              }
+            } catch (err) {
+              console.warn('Gagal push ke cloud:', err);
+              if (typeof updateSyncBadge === 'function') {
+                updateSyncBadge('error', 'Sync Tertunda');
+              }
+            }
+          }
+        };
+
+        if (typeof updateSyncBadge === 'function') {
+          updateSyncBadge('online', 'Live Sync Aktif');
+        }
+
+        onSnapshot(docRef, (snap) => {
+          if (snap.exists()) {
+            const data = snap.data();
+            if (data && data.updatedBy !== clientSessionId && data.stateJson) {
+              try {
+                const remoteState = JSON.parse(data.stateJson);
+                if (typeof applyRemoteState === 'function') {
+                  applyRemoteState(remoteState, true);
+                }
+              } catch (e) {
+                console.error('Error parsing remote state:', e);
+              }
+            }
+          } else if (typeof window.saveStateToStorage === 'function') {
+            window.saveStateToStorage();
+          }
+        }, (err) => {
+          console.warn('Listener cloud terputus:', err);
+          if (typeof updateSyncBadge === 'function') {
+            updateSyncBadge('offline', 'Mode Lokal');
+          }
+        });
+      } catch (err) {
+        console.warn('Cloud sync tidak aktif:', err);
+        if (typeof updateSyncBadge === 'function') {
+          updateSyncBadge('offline', 'Mode Lokal');
+        }
+      }
+    }
+
+    initCloudSync();
+  </script>
+</body>
+</html>
